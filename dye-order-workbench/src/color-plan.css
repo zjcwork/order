@@ -1,0 +1,14 @@
+.order-plan-inputs,.order-plan-field {
+  display:flex;
+  align-items:center;
+  gap:5px;
+  color:#68748a;
+  white-space:nowrap;
+}
+.order-plan-inputs .ant-input-number {width:48px;flex:none}
+.order-plan-inputs .ant-input-number:nth-of-type(2) {width:68px}
+.order-plan-inputs .ant-input-number-input {padding-inline:5px}
+.order-plan-field .ant-input-number {width:78px;min-width:0}
+.order-plan-field .ant-select {width:100%}
+.order-trial-choice.ant-radio-group {display:flex;align-items:center;gap:8px}
+.order-trial-choice .ant-radio-wrapper {margin:0;white-space:nowrap;font-size:12px}

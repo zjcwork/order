@@ -1,0 +1,214 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {act, stageOf} from '../src/workflow.js'
+import {applyTrialAction, trialState} from '../src/trial-cards.js'
+import {persistTrialBatch, storeKey} from '../src/data.js'
+
+const production = {name:'周岚', role:'生产科'}
+const execution = {name:'沈悦', role:'带布执行'}
+const sales = {name:'林晓', role:'业务跟单员'}
+const time = '2026-12-01T10:00:00.000Z'
+const eligible = {
+  id:'DY-T1', status:'已确认', client:'华锦', fabric:'棉布', orderType:'客户报单', mark:'甲12',
+  color:'黑', colorCode:'B3', reportLots:[{id:'lot-1',mark:'乙6'}],
+  lab:{decision:'通过', colors:[{color:'黑',colorCode:'B3',needsTrial:'否'}]}, history:[],
+}
+const noticeFields = {quantity:2, unit:'米', cut:false, note:'请备布'}
+const inspection = {width:125, ph:6.5, meterSample:'半米样', checks:{'工艺':true,'套色':true,'手感':null}, result:'合格', note:'验收一轮'}
+const route = {owner:execution.name, due:'2026-12-03', steps:[{name:'染色',planned:'活性染色'}]}
+function begin(order = eligible) {
+  return act(act(order,'issue',route,production,time),'start',{},execution,time)
+}
+function finish(order = begin(), actual = '水洗两道') {
+  const completed = act(order,'reportStep',{stepId:'step-1',percent:100,actual},execution,time)
+  return act(completed,'finish',{result:'带布完成'},execution,time)
+}
+
+test('审色通过且任一颜色要求带布时自动列出通知，也允许给其他已审订单发手动通知', () => {
+  const automatic = {...eligible,lab:{...eligible.lab,colors:[...eligible.lab.colors,{needsTrial:'是'}]}}
+  assert.equal(trialState(eligible),null)
+  assert.equal(trialState(automatic),'notice')
+  assert.equal(trialState({...automatic,status:'待补充'}),null)
+  const noticed = applyTrialAction(eligible,'notice',noticeFields,sales,time)
+  assert.deepEqual(noticed.trialNotice,{...noticeFields,by:sales.name,time})
+  assert.equal(trialState(noticed),'notice')
+  assert.equal(noticed.card,undefined)
+  assert.equal(applyTrialAction(noticed,'notice',noticeFields,sales),noticed)
+  assert.throws(() => applyTrialAction({...eligible,lab:undefined},'notice',noticeFields,sales))
+  assert.throws(() => applyTrialAction(eligible,'notice',{...noticeFields,quantity:0},sales))
+  const toggled = applyTrialAction(automatic,'cut',{cut:true},execution,time)
+  assert.equal(toggled.trialNotice.cut,true)
+  assert.equal(toggled.trialNotice.by,execution.name)
+  assert.equal(toggled.trialNotice.time,time)
+  assert.equal(toggled.card,undefined)
+  assert.equal(applyTrialAction(toggled,'cut',{cut:true},execution),toggled)
+  assert.equal(applyTrialAction(toggled,'cut',{cut:false},execution).trialNotice.cut,false)
+  assert.throws(() => applyTrialAction(begin(toggled),'cut',{cut:false},sales))
+})
+
+test('原卡完工后验收，保存当时卡片和订单，生产科确认后仍能独立审核工艺', () => {
+  const issued = act(eligible,'issue',route,production,time)
+  assert.equal(trialState(issued),'running')
+  assert.throws(() => applyTrialAction(issued,'inspect',inspection,execution))
+  const ended = finish()
+  assert.equal(trialState(ended),'inspect')
+  const inspected = applyTrialAction(ended,'inspect',inspection,execution,time)
+  assert.equal(trialState(inspected),'confirm')
+  const [record] = inspected.card.inspections
+  assert.deepEqual([record.width,record.ph,record.meterSample,record.by,record.note],[125,6.5,'半米样','沈悦','验收一轮'])
+  assert.deepEqual(record.checks,{'工艺':true,'pH':null,'带色':null,'浆料':null,'小样':null,'烘干':null,'套色':true,'弹力':null,'手感':null})
+  assert.equal(record.snapshot.cardId,ended.card.id)
+  assert.ok(record.snapshot.cut == null, '旧卡未登记切布')
+  assert.equal(record.snapshot.steps[0].actual,'水洗两道')
+  assert.deepEqual(record.snapshot.marks,['甲12','乙6'])
+  assert.throws(() => applyTrialAction(inspected,'inspect',inspection,execution))
+  assert.throws(() => applyTrialAction(inspected,'confirm',{result:'通过'},sales))
+  const accepted = applyTrialAction(inspected,'confirm',{result:'通过',note:'复核完成'},production,time)
+  assert.equal(trialState(accepted),'done')
+  assert.deepEqual([accepted.card.inspections[0].confirmation,accepted.card.inspections[0].confirmationNote,
+    accepted.card.inspections[0].confirmedBy,accepted.card.inspections[0].confirmedAt],['通过','复核完成','周岚',time])
+  assert.equal(stageOf(accepted),'review')
+  assert.equal(trialState(act(accepted,'approve',{},production,time)),'done')
+  assert.equal(trialState(act(ended,'approve',{},production,time)),null)
+})
+
+test('退回和重新带布沿用原卡，单独保存并可按编号打印每次实际验收', () => {
+  const first = applyTrialAction(finish(),'inspect',{...inspection,checks:{工艺:true,烘干:false},result:'不合格'},sales,time)
+  assert.equal(first.card.inspections[0].checks['烘干'],false)
+  assert.throws(() => applyTrialAction(first,'confirm',{result:'通过'},production))
+  assert.throws(() => applyTrialAction(first,'confirm',{result:'不通过'},production))
+  const returned = applyTrialAction(first,'confirm',{result:'不通过',note:'重做水洗'},production,time)
+  assert.equal(trialState(returned),'running')
+  assert.equal(returned.card.id,first.card.id)
+  assert.equal(returned.card.steps[0].percent,0)
+  assert.equal(returned.history.at(-1).steps[0].actual,'水洗两道')
+  const second = applyTrialAction(finish(returned,'水洗三道'),'inspect',inspection,execution,time)
+  const [original,latest] = second.card.inspections
+  assert.notEqual(original.id,latest.id)
+  assert.deepEqual([original.confirmation,original.confirmationNote,original.snapshot.steps[0].actual],['不通过','重做水洗','水洗两道'])
+  assert.equal(latest.snapshot.steps[0].actual,'水洗三道')
+  const printed = applyTrialAction(second,'print',{recordId:original.id},sales,time)
+  assert.equal(printed.card.inspections[0].printedAt,time)
+  assert.equal(printed.card.inspections[0].printedBy,sales.name)
+  assert.ok(!printed.card.inspections[1].printedAt)
+  assert.equal(applyTrialAction(printed,'print',{recordId:original.id},execution),printed)
+  assert.throws(() => applyTrialAction(printed,'print',{recordId:'其他卡'},sales))
+})
+
+test('重新带布可退回执行中、待验收或待确认原卡，保留已登记的工序和验收', () => {
+  const partial = act(begin(),'reportStep',{stepId:'step-1',percent:40,actual:'浸润'},execution,time)
+  const completed = finish()
+  const inspected = applyTrialAction(completed,'inspect',inspection,execution,time)
+  for (const source of [partial,completed,inspected]) {
+    assert.throws(() => applyTrialAction(source,'retry',{note:'核对工艺'},sales))
+    const reopened = applyTrialAction(source,'retry',{note:'核对工艺'},production,time)
+    assert.equal(trialState(reopened),'running')
+    assert.equal(reopened.card.id,source.card.id)
+    assert.deepEqual([reopened.card.steps[0].planned,reopened.card.steps[0].actual,reopened.card.percent],['活性染色','',0])
+    assert.deepEqual(reopened.history.at(-1).steps,source.card.steps)
+    assert.equal(applyTrialAction(reopened,'retry',{note:'核对工艺'},production),reopened)
+    if (source === inspected) {
+      assert.equal(reopened.card.inspections[0].supersededAt,time)
+      assert.ok(!reopened.card.inspections[0].confirmedAt)
+    }
+  }
+})
+
+test('从工艺审核入口退回后再次完工，同一时间戳也须按新一轮重新验收', () => {
+  const previous = applyTrialAction(finish(),'inspect',inspection,execution,time)
+  const returned = act(previous,'rework',{note:'执行记录需核对'},production,time)
+  assert.equal(trialState(returned),'running')
+  const completed = finish(returned)
+  assert.equal(completed.card.finishedAt,previous.card.finishedAt)
+  assert.equal(trialState(completed),'inspect')
+  assert.throws(() => applyTrialAction(completed,'confirm',{result:'通过'},production))
+  assert.equal(applyTrialAction(completed,'inspect',inspection,execution,time).card.inspections.length,2)
+})
+
+test('仓库查询补出的订字随本次验收存档，后续来源批次变更保留原记录', () => {
+  const marks = [' 甲12 ','乙6','乙6','丙81']
+  const inspected = applyTrialAction(finish(),'inspect',{...inspection,marks},sales,time)
+  marks[0] = '更改'
+  const stored = JSON.parse(JSON.stringify(inspected))
+  assert.deepEqual(stored.card.inspections[0].snapshot.marks,['甲12','乙6','丙81'])
+})
+
+test('拒绝无效实测值、验收选项、匿名提交以及异单卡', () => {
+  const ended = finish()
+  for (const change of [{width:0},{width:' '},{ph:-1},{ph:15},{ph:''},{meterSample:' '},{checks:{工艺:'否'}},{result:'未知'}]) {
+    assert.throws(() => applyTrialAction(ended,'inspect',{...inspection,...change},execution))
+  }
+  assert.throws(() => applyTrialAction(ended,'inspect',inspection,{role:'带布执行',name:' '}))
+  assert.throws(() => applyTrialAction({...ended,card:{...ended.card,orderId:'DY-other'}},'inspect',inspection,execution))
+})
+
+function orderStorage(rows) {
+  let saved = rows == null ? null : JSON.stringify(rows)
+  return {
+    reads:0, writes:0,
+    getItem(key) { assert.equal(key,storeKey); this.reads++; return saved },
+    setItem(key,value) { assert.equal(key,storeKey); this.writes++; saved = value },
+    records() { return JSON.parse(saved) },
+  }
+}
+
+test('批量验收一次写入，各卡可分别确认通过或退回原卡重做', async () => {
+  const first = finish()
+  const second = finish(begin({...eligible,id:'DY-T2'}))
+  const other = {...eligible,id:'DY-T3',note:'其他订单已更新'}
+  const storage = orderStorage([first,other,second])
+  const inspected = await persistTrialBatch([{order:first},{order:second}], 'inspect',
+    [inspection,{...inspection,result:'不合格',ph:8.4}],sales,storage)
+  assert.deepEqual([storage.reads,storage.writes],[1,1])
+  assert.deepEqual(inspected.records.map(order => order.card?.inspections[0].ph),[6.5,undefined,8.4])
+  const entries = [0,2].map(i => {
+    const order = inspected.records[i]
+    return {order,record:order.card.inspections[0]}
+  })
+  const confirmed = await persistTrialBatch(entries,'confirm',[{result:'通过'},{result:'不通过',note:'重做水洗'}],production,storage)
+  assert.deepEqual(confirmed.records.map(trialState),['done',null,'running'])
+  assert.deepEqual(confirmed.records[1],other)
+  assert.equal(confirmed.records[2].card.inspections[0].confirmationNote,'重做水洗')
+  assert.deepEqual([storage.reads,storage.writes],[2,2])
+})
+
+test('批量办理遇到过时订单、无效字段或错误验收轮次时整批不写入', async () => {
+  const first = finish()
+  const second = finish(begin({...eligible,id:'DY-T2'}))
+  const storage = orderStorage([first,second])
+  const original = storage.records()
+  const stale = [{order:first},{order:{...second,note:'不是最新版本'}}]
+  await assert.rejects(persistTrialBatch(stale,'inspect',[inspection,inspection],sales,storage),{name:'OrderConflict'})
+  await assert.rejects(persistTrialBatch([{order:first},{order:second}],'inspect',[inspection,{...inspection,width:0}],sales,storage))
+  assert.equal(storage.writes,0)
+  assert.deepEqual(storage.records(),original)
+  const inspected = await persistTrialBatch([{order:first},{order:second}],'inspect',[inspection,inspection],sales,storage)
+  const [a,b] = inspected.records
+  const waiting = storage.records()
+  await assert.rejects(persistTrialBatch([{order:a,record:a.card.inspections[0]},{order:b,record:{id:'上一轮'}}],
+    'confirm',[{result:'通过'},{result:'通过'}],production,storage),{name:'OrderConflict'})
+  assert.equal(storage.writes,1)
+  assert.deepEqual(storage.records(),waiting)
+  const cleared = orderStorage(null)
+  await assert.rejects(persistTrialBatch([{order:first}],'inspect',[inspection],sales,cleared),{name:'OrderConflict'})
+  assert.equal(cleared.writes,0)
+})
+
+test('同一订单的不同验收轮次可一起登记打印，保持各自的工序快照', async () => {
+  const first = applyTrialAction(finish(),'inspect',inspection,sales,time)
+  const returned = applyTrialAction(first,'confirm',{result:'不通过',note:'重做'},production,time)
+  const second = applyTrialAction(finish(returned,'重做后工艺'),'inspect',inspection,sales,time)
+  const [early,late] = second.card.inspections
+  const entries = [{order:second,record:late},{order:second,record:early}]
+  const storage = orderStorage([second])
+  await assert.rejects(persistTrialBatch(entries,'print',[{recordId:late.id},{recordId:late.id}],sales,storage))
+  assert.equal(storage.writes,0)
+  const printed = await persistTrialBatch(entries,'print',entries.map(({record})=>({recordId:record.id})),sales,storage)
+  assert.deepEqual(printed.records[0].card.inspections.map(record=>[record.printedBy,record.snapshot.steps[0].actual]),
+    [[sales.name,'水洗两道'],[sales.name,'重做后工艺']])
+  assert.equal(printed.records[0].history.length,second.history.length+2)
+  assert.equal(storage.writes,1)
+  await assert.rejects(persistTrialBatch(entries,'print',entries.map(({record})=>({recordId:record.id})),sales,storage),
+    {name:'OrderConflict'})
+  assert.equal(storage.writes,1)
+})

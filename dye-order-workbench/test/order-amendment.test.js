@@ -1,0 +1,121 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {amendConfirmedOrder} from '../src/order-amendment.js'
+import {colorOrderFields, orderColors, photoReport, reportTime} from '../src/confirmation.js'
+import {getFields, persistOrder, saveIntake, seed, storeKey} from '../src/data.js'
+import {act, stageOf} from '../src/workflow.js'
+
+const actor = {name:'林晓',role:'业务跟单员'}
+const labActor = {name:'陈宁',role:'化验室'}
+const amend = (order,fields,reason='客户更新来样') => amendConfirmedOrder(order,fields,reason,actor)
+
+function complete() {
+  return saveIntake(null,{...photoReport(),client:'华锦纺织',sizing:'无浆',warp:'棉',weft:'粘胶',edge:'无',
+    color:'海蓝',colorCode:'B01',depth:'深色',matchRef:'来样',reportedAt:'2026-11-30 09:14',
+    bathResult:'核实为 1:8',shrinkage:'无要求',requestedDye:'活性染料',reportedMeters:240},
+    '已确认',actor,[])
+}
+
+test('限定已确认订单及业务跟单员、经办人和变更原因，空白或无实际变化不能留痕', () => {
+  const order = complete()
+  for (const [record,fields,reason,user] of [
+    [null,{finish:'预缩'},'要求更新',actor],
+    [{...order,status:'待确认'},{finish:'预缩'},'要求更新',actor],
+    [order,{finish:'预缩'},'要求更新',labActor],
+    [order,{finish:'预缩'},'要求更新',{...actor,name:' '}],
+    [order,{finish:'预缩'},' ',actor],
+    [order,{},'更新',actor],
+    [order,{finish:' ',color:'  海蓝  '},'更新',actor],
+  ]) assert.throws(() => amendConfirmedOrder(record,fields,reason,user),/确认|跟单员|经办人|原因|变更|修改/)
+})
+
+test('只保留可编辑字段的实际变化，订单号、白坯规格、库存、原报单与流程受保护', () => {
+  const order = {...complete(),allocations:[{lotId:'B1',quantity:3}],review:{cardId:'C1'}}
+  const old = structuredClone(order)
+  const saved = amend(order,{finish:' 预缩定型 ',factoryDue:'2026-12-04 16:30',shade:'伪造',fabric:'其他',
+    width:190,weight:200,allocations:[],stockMeters:0,original:{},id:'DY-OTHER',client:'其他客户',
+    qty:42,lab:{decision:'通过'},review:null,card:{id:'新卡'},status:'待补充',history:[]},'  客户确认新交期  ')
+  assert.deepEqual(order,old)
+  assert.deepEqual([saved.status,saved.finish,saved.factoryDue,saved.due],['已确认','预缩定型','2026-12-04 16:30','2026-12-04'])
+  for(const key of ['id','client','qty','fabric','width','weight','allocations','stockMeters','original','lab','review','card','shade'])
+    assert.deepEqual(saved[key],order[key])
+  const event = saved.history.at(-1)
+  assert.deepEqual(saved.history.slice(0,-1),order.history)
+  assert.deepEqual([event.action,event.note,event.by,event.department],['修改已确认订单','客户确认新交期','林晓','业务跟单员'])
+  assert.ok(Number.isFinite(Date.parse(event.time)))
+  assert.deepEqual(event.changes.map(change=>[change.label,change.before,change.after]),[
+    ['后整理要求','','预缩定型'],['厂内交期','2026-12-02 12:02','2026-12-04 16:30'],
+  ])
+})
+
+test('旧订单原有缺项可逐步补正；初始化的报单时间、计量单位、颜色色块和空值均不构成改动', () => {
+  const old = {...seed().find(order=>order.status==='已确认'),warp:'棉 95% / 氨纶 5%'}
+  const initialized = {...getFields(old),reportedAt:reportTime(old),qtyUnit:'kg',widthUnit:'cm',weightUnit:'g/m²',
+    planQtyUnit:'匹',shade:'#000000',warp:'棉、氨纶',colorNote:' ',otherColors:orderColors(old).slice(1)}
+  assert.throws(() => amend(old,initialized),/实际|变更|修改/)
+  const saved = amend(old,{...initialized,sizing:'未上浆'})
+  assert.deepEqual(saved.history.at(-1).changes,[{label:'浆料',before:'',after:'未上浆'}])
+  assert.equal(saved.reportedAt,old.reportedAt)
+  assert.equal(saved.warp,old.warp)
+  assert.deepEqual(saved.otherColors,old.otherColors)
+  assert.throws(() => amend(old,{colorCode:''}),/色号/)
+  assert.throws(() => amend(old,{vats:-2}),/预排缸数/)
+})
+
+test('保留原确认校验，包括跨字段要求、合法交期和新增颜色的完整度', () => {
+  const order = complete()
+  for(const fields of [{color:''},{rolls:0},{factoryDue:'2026-02-31 12:00'},{bathResult:'353'},
+    {warp:'100%'},{otherColors:[{color:'黑',colorCode:'B2'}]}]) assert.throws(() => amend(order,fields))
+  const withDescription = amend(order,{shrinkage:null,shrinkageText:'按客户样'})
+  assert.equal(withDescription.shrinkageText,'按客户样')
+  assert.throws(() => amend(withDescription,{shrinkageText:null}),/缩率/)
+})
+
+test('缺少原始快照的旧单先保留修改前资料，历史数量的显示格式不会形成额外改动', () => {
+  const old = {...seed().find(row=>row.status==='已确认'),vats:'待排',rolls:'7.50'}
+  delete old.original
+  const saved = amend(old,{...getFields(old),rolls:7.5,finish:'改为预缩'})
+  assert.equal(saved.original.finish,old.finish)
+  assert.deepEqual(saved.original.otherColors,old.otherColors)
+  assert.equal(saved.rolls,'7.50')
+  assert.equal(saved.vats,'待排')
+  assert.deepEqual(saved.history.at(-1).changes,[{label:'后整理要求',before:old.finish,after:'改为预缩'}])
+})
+
+test('颜色行新增、删除和改色均可追溯，删除首色后次色原始资料随该色保留', () => {
+  const first = complete()
+  const red = {...orderColors(first)[0],color:'朱红',colorCode:'R1',colorNote:'客户二色'}
+  const added = amend(first,{otherColors:[red]})
+  assert.deepEqual(orderColors(added).map(row=>row.color),['海蓝','朱红'])
+  assert.ok(added.history.at(-1).changes.some(change=>change.after.includes('朱红')))
+  const order = {...added,otherColors:[{...added.otherColors[0],requestedDye:'酸性染料',reportedMeters:150}]}
+  const promoted = amend(order,colorOrderFields(orderColors(order).slice(1)))
+  assert.deepEqual([promoted.color,promoted.colorCode,promoted.requestedDye,promoted.reportedMeters],['朱红','R1','酸性染料',150])
+  assert.ok(promoted.history.at(-1).changes.some(change=>change.before.includes('海蓝')))
+  const revised = amend(promoted,{color:'豆沙粉',colorCode:'16-1511 TCX'})
+  assert.equal(revised.shade,'#bf9298')
+  assert.equal(revised.requestedDye,'酸性染料')
+})
+
+test('改动已审颜色身份后重回化验室，保留上次审核及卡号、已审工艺，复核后恢复原环节', () => {
+  const order = seed().find(row=>stageOf(row)==='approved')
+  const next = amend(order,{otherColors:order.otherColors.map(row=>({...row,colorCode:'订正-02',shade:'#bad'}))})
+  assert.equal(stageOf(next),'lab')
+  assert.deepEqual(next.history.at(-1).previousLab,order.lab)
+  assert.deepEqual(next.card,order.card)
+  assert.deepEqual(next.review,order.review)
+  assert.deepEqual(next.original,order.original)
+  const passed=act(next,'labPass',{dyes:['活性染料','分散染料']},labActor)
+  assert.equal(stageOf(passed),'approved')
+  assert.equal(passed.lab.colors[1].colorCode,'订正-02')
+  assert.deepEqual(amend(order,{colorNote:'客户补充备注'}).lab,order.lab)
+})
+
+test('通过原订单持久化入口保存修改，旧版本并发提交不覆盖已记录的修改', async () => {
+  const order=complete()
+  const values=new Map([[storeKey,JSON.stringify([order])]])
+  const storage={getItem:key=>values.get(key)??null,setItem:(key,value)=>values.set(key,value)}
+  await persistOrder(order,previous=>amend(previous,{finish:'第一版'}),storage)
+  await assert.rejects(persistOrder(order,previous=>amend(previous,{finish:'第二版'}),storage),/已更新/)
+  assert.equal(JSON.parse(values.get(storeKey))[0].finish,'第一版')
+})

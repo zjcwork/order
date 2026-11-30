@@ -1,0 +1,50 @@
+.receipt-query .ant-modal-body {min-width: 0}
+.receipt-query-filters {
+  display: grid;
+  grid-template-columns: minmax(250px, 1.45fr) minmax(100px, .5fr) minmax(235px, 1fr) auto;
+  align-items: end;
+  gap: 10px 14px;
+  padding: 15px 16px;
+  margin-top: 16px;
+  border: 1px solid #e2e7f1;
+  border-radius: 8px;
+  background: #f8f9fc;
+}
+.receipt-query-filters label {display: block; margin-bottom: 5px; color: #59667c; font-size: 12px}
+.receipt-query-filters .ant-select,
+.receipt-query-filters .ant-picker {width: 100%}
+.receipt-query-periods {display: flex; grid-column: 1 / -1; flex-wrap: wrap; gap: 6px}
+.receipt-query-results {display: flex; align-items: center; justify-content: space-between; margin: 16px 0 10px; color: #67758b; font-size: 13px}
+.receipt-query-results b {color: #394764}
+.receipt-query .ant-table-cell {overflow-wrap: anywhere}
+.receipt-query .ant-table-thead th {white-space: nowrap}
+.receipt-query-print {display: none}
+
+@media (max-width: 950px) {
+  .receipt-query-filters {grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr)}
+}
+@media (max-width: 560px) {
+  .receipt-query-filters {grid-template-columns: minmax(0, 1fr); padding: 12px}
+  .receipt-query-periods {grid-row: 4}
+}
+
+@page receipt-landscape {size: A4 landscape; margin: 10mm}
+@media print {
+  html:has(.receipt-query-print), body:has(> .receipt-query-print) {
+    width: auto !important;
+    height: auto !important;
+    overflow: visible !important;
+    padding: 0 !important;
+    margin: 0 !important;
+    background: white;
+  }
+  body:has(> .receipt-query-print) > :not(.receipt-query-print) {display: none !important}
+  .receipt-query-print {display: block; page: receipt-landscape; color: #111; font: 9pt/1.5 "PingFang SC", "Microsoft YaHei", sans-serif}
+  .receipt-query-print h1 {font-size: 16pt; margin: 0 0 1.5mm}
+  .receipt-query-print p {margin: 0 0 3mm}
+  .receipt-query-print table {width: 100%; table-layout: fixed; border-collapse: collapse}
+  .receipt-query-print th, .receipt-query-print td {border: .2mm solid #999; padding: 1.4mm; text-align: left; vertical-align: top; overflow-wrap: anywhere}
+  .receipt-query-print td {white-space: pre-wrap}
+  .receipt-query-print thead {display: table-header-group}
+  .receipt-query-print tr {break-inside: avoid}
+}

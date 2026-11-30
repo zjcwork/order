@@ -1,0 +1,90 @@
+.report-lot-picker .ant-modal-body {
+  min-width: 0;
+  margin-top: 16px;
+}
+
+.report-lot-toolbar,
+.report-lot-customer,
+.report-lot-footer,
+.report-lot-footer > div {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.report-lot-toolbar {
+  flex-wrap: wrap;
+  padding: 12px 14px;
+  border: 1px solid #e1e6ef;
+  border-radius: 7px;
+  background: #f8f9fc;
+}
+
+.report-lot-customer {
+  margin-right: 12px;
+  color: #657188;
+}
+
+.report-lot-customer strong,
+.report-lot-footer b {
+  color: #303e56;
+  overflow-wrap: anywhere;
+}
+
+.report-lot-toolbar .ant-input-affix-wrapper {
+  width: min(100%, 305px);
+}
+
+.report-lot-note {
+  margin: 12px 0 8px;
+  color: #606d83;
+  font-size: 12px;
+}
+
+.report-lot-picker .ant-alert {
+  margin-bottom: 10px;
+}
+
+.report-lot-picker .ant-table-cell {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+}
+
+.report-lot-picker .ant-table-thead th {
+  white-space: nowrap;
+}
+
+.report-lot-picker .ant-input-number {
+  width: 100%;
+}
+
+.report-lot-picker .ant-input-number-input {
+  text-align: right;
+}
+
+.report-lot-description {
+  display: grid;
+  gap: 2px;
+  overflow-wrap: anywhere;
+}
+
+.report-lot-description strong {
+  color: #344058;
+  font-weight: 600;
+}
+
+.report-lot-description span {color: #5b677c}
+.report-lot-balance {color: #234e72; font-weight: 600}
+
+.report-lot-footer {
+  justify-content: space-between;
+  color: #606d83;
+  font-size: 13px;
+}
+
+@media (max-width: 600px) {
+  .report-lot-picker .ant-modal-content {padding: 16px}
+  .report-lot-toolbar {padding: 10px}
+  .report-lot-customer {width: 100%}
+  .report-lot-toolbar .ant-input-affix-wrapper {width: 100%}
+}

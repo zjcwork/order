@@ -1,0 +1,34 @@
+.color-archive .panel-head { padding-bottom: 12px; }
+.color-archive .panel-head > .ant-input-affix-wrapper { max-width: 270px; }
+.sample-filters { display: flex; flex-wrap: wrap; gap: 8px; padding: 0 20px 15px; }
+.sample-filters .ant-select { width: 155px; }
+.sample-filters .ant-select:nth-child(2) { width: 210px; }
+.sample-group { padding: 16px 20px 20px; border-top: 1px solid #e9edf5; }
+.sample-group-head, .sample-links { display: flex; align-items: center; justify-content: space-between; gap: 9px; }
+.sample-group-head { margin-bottom: 11px; }
+.sample-group-head h3 { display: flex; align-items: center; gap: 8px; margin: 0; color: #34435e; font-size: 14px; overflow-wrap: anywhere; }
+.sample-group-head h3 .anticon { color: #7080b6; }
+.sample-group-head > span { color: #78849a; font-size: 11px; white-space: nowrap; }
+.sample-grid { display: grid; grid-template-columns: repeat(auto-fill,minmax(194px,1fr)); gap: 10px; }
+.sample-card { display: grid; gap: 11px; padding: 12px; text-align: left; border: 1px solid #e1e6ef; border-radius: 7px; background: #fff; min-width: 0; }
+.sample-card:hover, .sample-card:focus-visible { border-color: #a7b1e9; background: #fafbff; }
+.sample-identity { display: flex; align-items: center; gap: 10px; }
+.sample-identity .swatch.large { width: 39px; height: 39px; }
+.sample-identity strong, .sample-identity small { display: block; overflow-wrap: anywhere; }
+.sample-identity strong { font-size: 13px; font-weight: 600; }
+.sample-identity small { margin-top: 4px; font-size: 10.5px; color: #748095; }
+.sample-links { border-top: 1px solid #eef1f6; padding-top: 8px; font-size: 11px; }
+.sample-links > span { display: flex; align-items: center; gap: 4px; color: #627089; overflow-wrap: anywhere; }
+.sample-links b { white-space: nowrap; color: #5566c9; font-weight: 500; }
+.sample-links b .anticon { font-size: 8px; }
+.sample-scope { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; margin: 0 20px 12px; font-size: 12px; color: #69758b; }
+.sample-scope .ant-tag { white-space: normal; overflow-wrap: anywhere; }
+@media(max-width:700px){
+  .color-archive .panel-head > .ant-input-affix-wrapper { max-width: 59%; }
+  .sample-filters { padding: 0 12px 12px; }
+  .sample-filters .ant-select, .sample-filters .ant-select:nth-child(2) { flex: 1 1 80px; min-width: 75px; width: auto; }
+  .sample-group { padding: 12px; }
+  .sample-grid { grid-template-columns: repeat(auto-fill,minmax(min(155px,100%),1fr)); }
+  .sample-card { padding: 9px; }
+  .sample-scope { margin-left: 12px; margin-right: 12px; }
+}

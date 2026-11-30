@@ -1,0 +1,89 @@
+.trial-form-dialog .ant-modal-body {
+  max-height: min(74vh, 760px);
+  margin-top: 14px;
+  padding: 2px 4px 1px 1px;
+  overflow-y: auto;
+}
+.trial-form-dialog .ant-form-item { margin-bottom: 14px; }
+.trial-form-dialog .ant-form-item:last-child { margin-bottom: 0; }
+.trial-form-dialog .ant-form-item-label { padding-bottom: 4px; }
+.trial-form-dialog .ant-input-number { width: 100%; }
+.trial-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 14px; }
+.trial-batch-step-actions { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.trial-batch-confirm-table { border-collapse: collapse; width: 100%; margin-bottom: 15px; font-size: 13px; }
+.trial-batch-confirm-table th, .trial-batch-confirm-table td { padding: 8px; border-bottom: 1px solid #e4e8f0; text-align: left; overflow-wrap: anywhere; }
+.trial-batch-confirm-table th { color: #516079; background: #f6f8fc; font-weight: 550; }
+.trial-batch-confirm-table + .ant-alert { margin-bottom: 12px; }
+.trial-form-facts {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px 16px;
+  margin: 0 0 16px;
+  padding: 12px 14px;
+  background: #f6f8fc;
+  border: 1px solid #e2e7f0;
+  border-radius: 7px;
+}
+.trial-form-facts dt, .trial-record-note strong { color: #68758b; font-size: 12px; font-weight: 450; }
+.trial-form-facts dd, .trial-record-note p { margin: 3px 0 0; overflow-wrap: anywhere; white-space: pre-wrap; color: #34415a; font-size: 13px; }
+.trial-form-subheading { margin: 0 0 8px; color: #3e4e66; font-size: 13px; font-weight: 550; }
+.trial-check-fields, .trial-record-checks {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 9px 12px;
+  margin: 0;
+  padding: 12px 14px;
+  border: 1px solid #e2e7f0;
+  border-radius: 7px;
+}
+.trial-check-fields > div { display: flex; align-items: center; gap: 6px; justify-content: space-between; }
+.trial-check-fields .ant-select { width: 92px; max-width: 100%; }
+.trial-check-fields label { color: #445168; font-size: 13px; }
+.trial-record-checks { list-style: none; }
+.trial-record-checks li { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 3px 8px; font-size: 13px; }
+.trial-record-checks strong { color: #798498; font-size: 12px; font-weight: 500; }
+.trial-record-checks strong[data-value="true"] { color: #287b5c; }
+.trial-record-checks strong[data-value="false"] { color: #ae4545; }
+.trial-record-note { margin: 10px 0 16px; }
+.trial-sheet-preview { padding: 12px; border: 1px solid #e2e7ef; border-radius: 7px; background: #f3f5f9; }
+.trial-sheet-preview .trial-inspection-sheet + .trial-inspection-sheet { margin-top: 12px; }
+.trial-inspection-sheet { padding: 22px 24px; color: #26364a; background: #fff; font-size: 13px; line-height: 1.5; }
+.trial-inspection-sheet header { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 3px 12px; margin: 0 0 14px; padding-bottom: 10px; border-bottom: 2px solid #495b77; }
+.trial-inspection-sheet header h2 { margin: 0; font-size: 20px; font-weight: 650; }
+.trial-inspection-sheet header span { color: #667389; font-size: 12px; overflow-wrap: anywhere; }
+.trial-inspection-sheet h3 { margin: 16px 0 8px; font-size: 14px; font-weight: 650; }
+.trial-inspection-sheet .trial-form-facts { background: transparent; border-radius: 0; }
+.trial-inspection-sheet .trial-record-checks { border-radius: 0; }
+.trial-inspection-sheet table { border-collapse: collapse; table-layout: fixed; width: 100%; color: inherit; font-size: inherit; }
+.trial-inspection-sheet th, .trial-inspection-sheet td { border: 1px solid #cfd5df; padding: 6px 9px; text-align: left; vertical-align: top; white-space: pre-wrap; overflow-wrap: anywhere; }
+.trial-inspection-sheet thead th { color: #516079; background: #f4f6fa; }
+.trial-inspection-sheet th { font-weight: 550; }
+.trial-inspection-sheet thead th:first-child { width: 20%; }
+.trial-inspection-sheet .trial-record-note:last-child { margin-bottom: 0; }
+.trial-print-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; }
+.trial-print-actions .ant-btn + .ant-btn { margin-inline-start: 0 !important; }
+.trial-print-hint { margin: 9px 0 0; color: #55647c; font-size: 12px; }
+.trial-sheet-print { display: none; }
+@media (max-width: 540px) {
+  .trial-form-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .trial-check-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .trial-sheet-preview { padding: 4px; }
+  .trial-inspection-sheet { padding: 12px 8px; }
+}
+@page trial-inspection { size: A4 portrait; margin: 14mm; }
+@media print {
+  html:has(.trial-sheet-print), body:has(> .trial-sheet-print) {
+    width: auto !important; height: auto !important; overflow: visible !important;
+    margin: 0 !important; padding: 0 !important; background: #fff;
+  }
+  body:has(> .trial-sheet-print) > :not(.trial-sheet-print) { display: none !important; }
+  .trial-sheet-print { display: block; page: trial-inspection; }
+  .trial-sheet-print .trial-inspection-sheet { padding: 0; color: #111; font: 10pt/1.45 "PingFang SC", "Microsoft YaHei", sans-serif; }
+  .trial-sheet-print .trial-inspection-sheet + .trial-inspection-sheet { break-before: page; }
+  .trial-sheet-print .trial-form-facts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .trial-sheet-print h3, .trial-sheet-print h4 { break-after: avoid; }
+  .trial-sheet-print tr, .trial-sheet-print .trial-form-facts > div, .trial-sheet-print .trial-record-checks { break-inside: avoid; }
+  .trial-sheet-print thead { display: table-header-group; }
+  .trial-sheet-print th, .trial-sheet-print td, .trial-sheet-print .trial-form-facts, .trial-sheet-print .trial-record-checks { border-color: #999; }
+  .trial-sheet-print .trial-record-checks strong { color: #111; }
+}
