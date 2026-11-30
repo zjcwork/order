@@ -43,6 +43,7 @@
 .requirement-basic{container:basic-card / inline-size}
 .requirement-basic .fiber-directions-editable{grid-template-columns:minmax(0,.9fr) minmax(0,1.2fr)}
 .requirement-basic .fiber-directions-editable .fiber-direction-stage{padding-bottom:20px;row-gap:20px}
+.requirement-basic .fiber-preview-values .fiber-name-blend{flex-direction:column;align-items:stretch;gap:4px}
 .confirmation-fabric-inputs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 12px}
 .confirmation-fabric-specs.reported-fabric-specs{grid-column:1/-1;grid-template-columns:repeat(2,minmax(0,1fr));padding-bottom:10px;border-bottom:1px solid #e6eaf2}
 .confirmation-fabric-specs>div:first-child{grid-column:1/-1}
@@ -89,3 +90,11 @@
 .confirmation-sheet [data-check-group]{scroll-margin-top:10px}
 .requirement-card.expanded{grid-column:1/-1}
 .requirement-card header button:hover{background:#f4f6fc}
+.drawer-order-facts{display:flex;flex-wrap:wrap;gap:12px 36px;margin:0;min-width:0}
+.drawer-order-facts>div{min-width:0}
+.drawer-order-facts dt{color:#6b7890;font-size:12px;margin-bottom:4px}
+.drawer-order-facts dd{margin:0;color:#293951;font-size:14px;font-weight:600;overflow-wrap:anywhere}
+.drawer-order-title{display:flex;align-items:center;flex-wrap:wrap;gap:12px 32px;min-width:0}
+.drawer-order-title>span{flex-shrink:0}
+.drawer-order-title .drawer-order-facts{gap:10px 28px}
+.drawer-order-title dt{font-weight:400}

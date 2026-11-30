@@ -58,7 +58,6 @@ export default function ConfirmationChecklist({sheetRef,form,values,active,onSel
   const context={form,disabled,attempted:attempts>0,references}
   return <section ref={sheetRef} className="confirmation-sheet" aria-label="订单确认资料">
     <section aria-label="白坯与要求">
-      <h3 className="confirmation-section-title">白坯与要求</h3>
       <RequirementCards groups={cardGroups} values={values} issues={cardIssues} active={active} onSelect={onSelect} readOnly={disabled}
         renderFields={group=>group.key==='basic'
           ? <FabricFields group={group} context={context} missing={issues.basic} values={values} onEnterFabric={onEnterFabric}/>

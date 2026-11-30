@@ -8,7 +8,8 @@ import ReportSummary from './ReportSummary'
 import ConfirmationChecklist,{SourceFabricInputs} from './ConfirmationChecklist'
 import {checks,colorOrderFields,issuesFor,orderColors,reportColorKeys,reportedFabricSpecs,reportTime} from './confirmation'
 import {eventDetail} from './workflow'
-import {clients,fieldRules,intakeColors,getFields,number} from './data'
+import {clients,fieldRules,intakeColors,getFields} from './data'
+import {orderSearchInfo} from './order-query'
 
 const opt = list => list.map(value=>({value,label:value}))
 const [quantityRule]=fieldRules('qty','订单数量')
@@ -111,6 +112,7 @@ export default function Editor({order,onClose,onSave,onAmend,onAct,onTrialQueue,
   }
   const history=(order?.history||[]).slice().reverse()
   const summary=tab==='original' ? order.original||order : values
+  const summaryMarks=orderSearchInfo({...order,...summary},new Map((lots||[]).map(lot=>[lot.id,lot]))).marks
   const intakePanel=<Form form={intakeForm} layout="vertical" disabled={!canEdit||busy}
     initialValues={{client:initial.client,qty:initial.qty,qtyUnit:initial.qtyUnit,fabric:initial.fabric,width:initial.width,widthUnit:initial.widthUnit,weight:initial.weight,weightUnit:initial.weightUnit,allocations:initial.allocations}}
     onValuesChange={fields=>{
@@ -138,13 +140,18 @@ export default function Editor({order,onClose,onSave,onAmend,onAct,onTrialQueue,
   const savingAmendment=amending && busy
   return <Drawer open width={tab==='form'||tab==='original'?'min(1450px, 100vw)':980} className="order-drawer" onClose={onClose}
     keyboard={!savingAmendment} maskClosable={!savingAmendment} closable={!savingAmendment}
-    title={amending?'修改已确认订单':locked?'订单详情':'订单确认'} footer={<div className="editor-footer">
+    title={<div className="drawer-order-title">
+      <span>{amending?'修改已确认订单':locked?'订单详情':'订单确认'}</span>
+      <dl className="drawer-order-facts">
+        <div><dt>订字</dt><dd>{summaryMarks.join(' / ') || '未填写'}</dd></div>
+        <div><dt>报单时间</dt><dd>{reportTime(summary) || '未填写'}</dd></div>
+      </dl>
+    </div>} footer={<div className="editor-footer">
       <Button onClick={onClose} disabled={savingAmendment}>{showFlow?'关闭':'取消'}</Button>
       {!showFlow && !canEdit && <Button type="primary" onClick={()=>onRole('业务跟单员')}>切换至跟单员办理</Button>}
       {canEdit && (amending ? <Button type="primary" loading={busy} icon={<SaveOutlined/>} onClick={saveAmendment}>保存修改</Button> :
         <div><Button disabled={busy} icon={<SaveOutlined/>} onClick={()=>save(false)}>{hasBatchEntry||values.stockExcluded?'保存报单':'暂存资料'}</Button><Button type="primary" loading={busy} icon={<CheckOutlined/>} onClick={()=>save(true)}>确认订单</Button></div>)}
     </div>}>
-    {order&&<div className="drawer-summary"><div><strong>{order.id}</strong><span>{summary.client||'客户待补充'} · {summary.qty==null?'数量待补充':number(summary.qty)+' '+(summary.qtyUnit||'kg')}</span></div><span className={'status s'+['待确认','待补充','已确认'].indexOf(order.status)}>{order.status}</span></div>}
     <Tabs activeKey={tab} onChange={setTab} items={[
       ...(showFlow?[{key:'flow',label:'审核与带布',children:<OrderFlow order={order} onAct={onAct} onTrialQueue={onTrialQueue} role={role} onRole={onRole} busy={busy}/>}]:[]),
       {key:'form',label:locked?'订单资料':'资料核对',children:editPanel,forceRender:true},
