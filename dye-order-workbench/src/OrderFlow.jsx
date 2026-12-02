@@ -137,7 +137,8 @@ export default function OrderFlow({ order, role, onRole, onAct, onTrialQueue, bu
         const reviewed=labColorValues(order,line,i)
         return <div className="flow-shade" key={i}><Swatch shade={reviewed.shade}/><div><strong>{reviewed.color}</strong><small>{[line.colorCode,reviewed.depth].filter(Boolean).join(' · ')}</small></div>
         <span>{order.fabric}<small>{[order.warp,order.weft,order.blend].filter(Boolean).join(' / ')||order.composition}</small></span>
-        <div>{line.requestedDye && <small>报单建议染料 {line.requestedDye}</small>}{line.matchRef && <small>对色依据 {line.matchRef}</small>}{line.referenceOrder && <small>参考订单 {line.referenceOrder}</small>}{line.colorNote && <small>颜色备注 {line.colorNote}</small>}{lab?.colors?.[i] && <small>已审染料 {lab.colors[i].dye}</small>}{reviewed.needsTrial && <small>是否需要带布 {reviewed.needsTrial}</small>}{reviewed.meterSample && <small>米样 {reviewed.meterSample}</small>}</div></div>})}
+        {reviewed.sampleType==='抄样' && <div><small>参照订单 {reviewed.copyOrderId || '待选择'}</small><small>参照色号 {reviewed.copyColorCode || '待选择'}</small></div>}
+        <div>{line.requestedDye && <small>报单建议染料 {line.requestedDye}</small>}{line.matchRef && <small>对色依据 {line.matchRef}</small>}{line.referenceOrder && <small>参考订单 {line.referenceOrder}</small>}{line.colorNote && <small>颜色备注 {line.colorNote}</small>}{lab?.colors?.[i] && <small>已审染料 {lab.colors[i].dye}</small>}{reviewed.needsTrial && <small>是否需要带布 {reviewed.needsTrial}{reviewed.needsTrial==='是' && (reviewed.trialMeters>0?' · '+reviewed.trialMeters+' 米':' · 米数待填')}</small>}{reviewed.meterSample && <small>米样 {reviewed.meterSample}</small>}</div></div>})}
       {lab?.decision === '通过' && <dl className="flow-facts">
         <Fact label="审核染料">{lab.dye}</Fact><Fact label="审核人 / 时间">{lab.by} · {format(lab.time)}</Fact>
         {lab.note && <Fact label="审色意见" wide>{lab.note}</Fact>}

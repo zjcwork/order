@@ -20,6 +20,47 @@ async function stages() {
 }
 
 test('报单确认允许暂未拟定染色工艺',()=>assert.ok(!confirmationFields.includes('process')))
+test('弹窗一次保存抄样参照订单与色号，校验失败保留原选择',async()=>{
+  const {act,labColorValues}=await load()
+  const sources=[{id:'DY-2',colorCode:'A',otherColors:[{colorCode:'B'}]},{id:'DY-3',colorCode:'C'}]
+  const copying=act(order,'labEdit',{index:0,key:'sampleType',value:'抄样'},lab)
+  const choose=(row,id,code)=>act(row,'labEdit',{index:0,key:'copySampleReference',
+    value:{copyOrderId:id,copyColorCode:code}},lab,undefined,sources)
+  const initial=structuredClone(copying)
+  const saved=choose(copying,'DY-2','B')
+  assert.deepEqual(copying,initial)
+  assert.equal(saved.history.length,copying.history.length+1)
+  assert.deepEqual([saved.labDraft[0].copyOrderId,saved.labDraft[0].copyColorCode],['DY-2','B'])
+  assert.equal(choose(saved,'DY-2','B'),saved)
+  assert.throws(()=>choose(saved,'DY-3','B'),/该参照订单/)
+  assert.throws(()=>choose(saved,order.id,'C-10'),/其他参照订单/)
+  const switched=choose(saved,'DY-3','C')
+  const values=labColorValues(switched,switched,0)
+  assert.deepEqual([values.copyOrderId,values.copyColorCode],['DY-3','C'])
+  assert.equal(saved.labDraft[0].copyColorCode,'B')
+})
+test('抄样逐色选择参照订单和色号，换单或退出抄样后清空原选项',async()=>{
+  const {act,labColorValues}=await load()
+  const current={...order,otherColors:[{color:'红',colorCode:'C-11'}]}
+  const sources=[current,{id:'DY-2',colorCode:'A',otherColors:[{colorCode:'B'}]},{id:'DY-3',colorCode:'C'}]
+  const edit=(row,key,value)=>act(row,'labEdit',{index:1,key,value},lab,undefined,sources)
+  const pass=(row,all=sources)=>act(row,'labPass',{dyes:['活性','分散']},lab,undefined,all)
+  const copying=edit(current,'sampleType','抄样')
+  assert.throws(()=>pass(copying),/参照订单和色号/)
+  assert.throws(()=>edit(copying,'copyOrderId',current.id),/其他参照订单/)
+  const chosen=edit(copying,'copyOrderId','DY-2')
+  assert.throws(()=>edit(chosen,'copyColorCode','C'),/该参照订单/)
+  const filled=edit(chosen,'copyColorCode','B')
+  assert.throws(()=>pass(filled,[{id:'DY-2',colorCode:'C'}]),/参照订单和色号/)
+  const approved=pass(filled)
+  assert.equal(approved.lab.colors[0].copyOrderId,undefined)
+  assert.equal(approved.lab.colors[1].copyColorCode,'B')
+  const switched=edit(filled,'copyOrderId','DY-3')
+  assert.throws(()=>pass(switched),/参照订单和色号/)
+  const ordinary=edit(switched,'sampleType','打样')
+  assert.equal(labColorValues(ordinary,ordinary.otherColors[0],1).copyOrderId,null)
+  assert.equal(pass(ordinary).lab.colors[1].sampleType,'打样')
+})
 test('化验室逐色暂存审核字段，提交后保留米样和核定颜色，原报单可追溯',async()=>{
   const {act,stageOf,labColorValues}=await load()
   const original={...order,otherColors:[{color:'豆沙粉',colorCode:'C-20',depth:'浅色',sampleType:'打样'}]}
@@ -75,7 +116,11 @@ test('审色时逐色登记是否需要带布，旧单留空，审核结果保�
   const first=edit(initial,0,'否')
   assert.equal(labColorValues(first,first.otherColors[0],1).needsTrial,undefined)
   const pending=edit(first,1,'是')
-  const passed=act(pending,'labPass',{dyes:['活性染料','分散染料']},lab)
+  const measured=act(pending,'labEdit',{index:1,key:'trialMeters',value:0.5},lab)
+  const cleared=edit(measured,1,'否')
+  const switchedBack=edit(cleared,1,'是')
+  assert.throws(()=>act(switchedBack,'labPass',{dyes:['活性染料','分散染料']},lab),/带布米数/)
+  const passed=act(measured,'labPass',{dyes:['活性染料','分散染料']},lab)
   assert.deepEqual(passed.lab.colors.map(color=>color.needsTrial),['否','是'])
 })
 test('既有已确认订单进入化验室队列，未确认订单不能开卡或审色',async()=>{

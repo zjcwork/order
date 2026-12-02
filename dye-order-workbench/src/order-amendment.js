@@ -1,6 +1,7 @@
 import {checks, colorFields, colorIssues, colorOrderFields, issuesFor, orderColors, plannedOrderColors,
-  reportColorKeys, reportedFabricSpecs, reportTime} from './confirmation.js'
+  reportColorKeys, reportedFabricSpecs, reportTime, referenceMarkField} from './confirmation.js'
 import {getFields, intakeColors} from './data.js'
+import {processingFields,processingRequirements,orderProcessingRows} from './order-report.js'
 
 const fixedFabric = new Set(['fabric','width','widthUnit','weight','weightUnit','composition'])
 const groups = checks.filter(group => group.key !== 'color')
@@ -148,10 +149,14 @@ export function amendConfirmedOrder(previous,fields,reason,actor) {
   if (previous?.status !== '已确认') throw new Error('仅可修改已确认订单')
   if (typeof actor.name !== 'string' || !actor.name.trim()) throw new Error('请填写经办人')
   if (typeof reason !== 'string' || !reason.trim()) throw new Error('请填写修改原因')
-  const input = fields || {}
+  const processing=Object.hasOwn(fields || {},'requirements') ? processingRequirements(fields.requirements) : null
+  const input = {...fields,...(processing && {
+    ...Object.fromEntries(Object.values(processingFields).map(key=>[key,null])),...processing,
+  })}
   const next = {...previous}
   const changes = []
   const baseline = {...previous,...reportedFabricSpecs(previous),reportedAt:reportTime(previous)}
+  applyFields(next,baseline,input,[referenceMarkField],'',changes)
   for (const group of groups) {
     const editable = group.fields.filter(field => !fixedFabric.has(field.key))
     const modified = applyFields(next,baseline,input,editable,'',changes)
@@ -160,6 +165,11 @@ export function amendConfirmedOrder(previous,fields,reason,actor) {
     if (modified.has('factoryDue')) next.due = next.factoryDue.slice(0,10)
   }
   const changedIdentity = amendColors(previous,next,input,changes)
+  if(processing && JSON.stringify(previous.requirements || [])!==JSON.stringify(processing.requirements)) {
+    const describe=rows=>rows.map(row=>[row.category,row.indicator,row.content].filter(Boolean).join(' · ')).join('\n')
+    changes.push({label:'加工要求',before:describe(orderProcessingRows(previous)),after:describe(processing.requirements)})
+    next.requirements=processing.requirements
+  }
   if (!changes.length) throw new Error('请实际修改订单资料后保存')
   if (changedIdentity) delete next.labDraft
   if (!previous.original) next.original = structuredClone(getFields(previous))

@@ -44,7 +44,7 @@ function ColorHistory({ client, orders, onClose, onImport }) {
   const selected = history.find(entry => entry.order.id === selectedId)
   return <Modal open title="历史报单" width={600} onCancel={onClose} cancelText="取消"
     okText={selected ? '追加 ' + selected.lines.length + ' 行颜色' : '追加颜色'} okButtonProps={{ disabled: !selected }}
-    onOk={() => { if (selected) onImport(selected.lines) }}>
+    onOk={() => { if (selected) onImport(selected.lines.map(line=>({...line,referenceOrder:selected.order.id}))) }}>
     {history.length ? <div className="report-history-body">
       <label htmlFor="report-history-order">{client}的历史报单</label>
       <Select id="report-history-order" showSearch optionFilterProp="label" placeholder="选择订单编号或品名" value={selectedId}
@@ -118,25 +118,28 @@ export function ReportColors({ value = [], onChange, orders = [], client = '' })
 
 const requirements = {
   手感要求: ['手感按标样', '软', '硬', '手感一般', '比标样略软', '比标样略硬', '手感好', '客户提供品质样', '客户品质样与加工织物一致'],
-  包装要求: ['卷装', '折叠装', '单匹包装', '打托', '贴唛'],
-  烧毛要求: ['单面烧毛', '双面烧毛'],
+  包装要求: ['卷装', '打短卷', '折叠装', '单匹包装', '打托', '贴唛'],
+  烧毛要求: ['重烧毛', '单面烧毛', '双面烧毛'],
   丝光要求: ['常规丝光', '双丝光'],
   磨毛要求: ['单面磨毛', '双面磨毛', '轻磨毛'],
   拉毛要求: ['单面拉毛', '双面拉毛', '剪毛'],
   后整理要求: ['柔软定型', '预缩定型', '吸湿排汗', '防水整理', '常规定型'],
+  前道要求: ['退浆', '煮练', '漂白'],
 }
 
-export function ReportProcessing({ value = [], onChange }) {
+export function ReportProcessing({ value = [], onChange,disabled }) {
   const [category, setCategory] = useState('手感要求')
   const [custom, setCustom] = useState('')
   const isSelected = (group, indicator) => value.some(row => row.category === group && row.indicator === indicator)
 
   function toggle(group, indicator) {
+    if(disabled) return
     if (isSelected(group, indicator)) onChange(value.filter(row => row.category !== group || row.indicator !== indicator))
     else onChange([...value, { category: group, indicator, content: '' }])
   }
 
   function addCustom() {
+    if(disabled) return
     const name = custom.trim()
     if (!name || isSelected(category, name)) return
     onChange([...value, { category, indicator: name, content: '' }])
@@ -144,37 +147,41 @@ export function ReportProcessing({ value = [], onChange }) {
   }
 
   return <div className="report-processing-entry">
-    <section className="report-process-panel" aria-label="常用加工要求">
-      <h4>常用指标</h4>
-      <div className="report-process-options">{Object.entries(requirements).map(([group, indicators]) =>
-        <div className="report-process-group" key={group}>
-          <span className="report-process-group-label">{group}</span>
-          <div className="report-process-tags" role="group" aria-label={group}>{indicators.map(indicator => {
-            const selected = isSelected(group, indicator)
-            return <Button key={indicator} size="small" className={'report-process-tag' + (selected ? ' is-selected' : '')}
-              icon={selected ? <CheckOutlined/> : undefined} aria-pressed={selected} onClick={() => toggle(group, indicator)}>{indicator}</Button>
-          })}</div>
-        </div>)}</div>
-      <div className="report-custom-requirement">
-        <Select aria-label="自定义指标类别" value={category} options={choices(Object.keys(requirements))} onChange={setCategory}/>
-        <Input aria-label="自定义指标名称" placeholder="自定义指标名称" value={custom} onChange={event => setCustom(event.target.value)}
-          onPressEnter={event => { event.preventDefault(); addCustom() }}/>
-        <Button icon={<PlusOutlined/>} disabled={!custom.trim() || isSelected(category, custom.trim())} onClick={addCustom}>添加</Button>
+    <section className="report-process-panel report-process-picker" aria-label="常用加工要求">
+      <nav className="report-process-categories" aria-label="加工要求类别">
+        <h4>常用要求</h4>
+        {Object.keys(requirements).map(name=><Button type="text" key={name} aria-pressed={category===name}
+          onClick={()=>setCategory(name)} className={category===name?'is-active':''}>{name}</Button>)}
+      </nav>
+      <div className="report-process-indicators">
+        <h4>{category}（多选）</h4>
+        <div className="report-process-tags" role="group" aria-label={category}>
+          {requirements[category].map(indicator=>{
+            const selected=isSelected(category,indicator)
+            return <Button key={indicator} size="small" disabled={disabled} className={'report-process-tag'+(selected?' is-selected':'')}
+              icon={selected?<CheckOutlined/>:undefined} aria-pressed={selected} onClick={()=>toggle(category,indicator)}>{indicator}</Button>
+          })}
+        </div>
+        <div className="report-custom-requirement">
+          <Input aria-label="自定义指标名称" placeholder="输入其他要求" value={custom} disabled={disabled}
+            onChange={event=>setCustom(event.target.value)} onPressEnter={event=>{event.preventDefault();addCustom()}}/>
+          <Button icon={<PlusOutlined/>} disabled={disabled || !custom.trim() || isSelected(category,custom.trim())} onClick={addCustom}>添加</Button>
+        </div>
       </div>
     </section>
     <section className="report-process-panel" aria-label="已选加工要求">
-      <h4>已选要求 <span>{value.length}</span></h4>
+      <h4>要求指标填写</h4>
       {!value.length ? <div className="report-process-empty"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="尚未选择加工要求"/></div> :
-        <div className="report-selected-requirements">{value.map((row, index) => <div key={JSON.stringify([row.category, row.indicator])} className="report-selected-row">
-          <div className="report-selected-header">
-            <span className="report-selected-category">{row.category}</span>
-            <strong>{row.indicator}</strong>
-            <Tooltip title="移除要求"><Button type="text" size="small" danger icon={<DeleteOutlined/>} aria-label={'移除' + row.category + '中的' + row.indicator}
-              onClick={() => onChange(value.filter((_, i) => i !== index))}/></Tooltip>
-          </div>
-          <Input aria-label={row.indicator + '的具体要求'} placeholder="补充具体要求（选填）" value={row.content ?? ''}
+        <table className="report-processing-table"><colgroup><col style={{width:38}}/><col style={{width:'24%'}}/><col style={{width:'20%'}}/><col/><col style={{width:58}}/></colgroup>
+          <thead><tr>{['序号','要求指标','简要说明','要求内容','操作'].map(label=><th key={label} scope="col">{label}</th>)}</tr></thead>
+          <tbody>{value.map((row,index)=><tr key={JSON.stringify([row.category,row.indicator])}>
+            <td>{index+1}</td><td>{row.indicator}</td><td>{row.category}</td>
+            <td><Input aria-label={row.indicator+'的具体要求'} disabled={disabled} placeholder="请输入" value={row.content ?? ''}
             onChange={event => onChange(value.map((item, i) => i === index ? { ...item, content: event.target.value } : item))}/>
-        </div>)}</div>}
+            </td><td><Button type="text" size="small" danger disabled={disabled} aria-label={'移除'+row.category+'中的'+row.indicator}
+              onClick={()=>onChange(value.filter((_,i)=>i!==index))}>删除</Button></td>
+          </tr>)}</tbody>
+        </table>}
     </section>
   </div>
 }

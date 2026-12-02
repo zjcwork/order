@@ -1,10 +1,24 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { photoReport, checks, issuesFor, requiredMeters, orderColors, colorQuantityText } from '../src/confirmation.js'
-import { saveIntake, getFields } from '../src/data.js'
+import { saveIntake, getFields, confirmOrder } from '../src/data.js'
 import { stageOf } from '../src/workflow.js'
 
 const actor = {role:'业务跟单员', name:'林晓'}
+test('列表直接确认待确认订单，保留资料并记录确认操作',()=>{
+  const source={id:'DY-CONFIRM',status:'待确认',fabric:'汗布',checkVersion:1,
+    otherColors:[{colorCode:'A'}],history:[{action:'创建客户报单'}]}
+  const initial=structuredClone(source)
+  const saved=confirmOrder(source,actor)
+  assert.equal(saved.status,'已确认')
+  assert.equal(stageOf(saved),'lab')
+  assert.deepEqual(saved.otherColors,source.otherColors)
+  assert.deepEqual(saved.original,getFields(source))
+  assert.equal(saved.history.at(-1).action,'确认订单并送化验室')
+  assert.deepEqual(source,initial)
+  assert.throws(()=>confirmOrder(saved,actor),/待确认/)
+  assert.throws(()=>confirmOrder(source,{role:'化验室',name:'陈宁'}),/业务跟单员/)
+})
 const issues = values => checks.flatMap(group => issuesFor(group, values))
 const complete = () => ({
   ...photoReport(), client:'测试客户', warp:'棉', weft:'粘胶', blend:'经纬各 50%',
@@ -28,7 +42,7 @@ test('逐色显示缸数与原报单数量，预排自动带入该色单位并�
 
 test('照片报单保留数量、原始单位、浴比原值和分钟级交期', () => {
   const o = photoReport()
-  assert.deepEqual(checks.map(g=>g.title), ['白坯信息','成品要求','加工要求','质量指标','颜色信息','交期要求'])
+  assert.deepEqual(checks.map(g=>g.title), ['白坯信息','成品要求','加工要求','颜色信息','交期要求'])
   assert.deepEqual([o.colorVats,o.colorRolls], [1,7.5])
   assert.deepEqual([o.fabric,o.width,o.widthUnit,o.weight,o.weightUnit], ['短纤与棉',6,'cm',3,'g'])
   assert.deepEqual([o.colorCode,o.qty,o.qtyUnit,o.vats,o.rolls,o.vatWeight,o.bathRaw], ['1',7.5,'匹',1,7.5,2.8,'353'])
@@ -206,13 +220,15 @@ test('新单沿用照片或库存批次的规格，手工报单可初录；旧�
   assert.equal(saveIntake(legacy,{width:890},'待补充',actor,[legacy]).width,160)
 })
 
-test('加工要求和质量指标独立校验，新字段与旧单已有的后整理、牢度一起保存',()=>{
+test('质量指标缺失可确认，旧报单已有的质量数据仍可读取',()=>{
   const order={...complete(),pretreatment:'中烧毛',finish:'罐蒸',packagingRequirement:'匹装单码',
     finishedSize:'150–155',shrinkage:'',shrinkageText:'按客户样',warpShrinkage:'≤3%',weftShrinkage:'≤2%'}
-  const processing=checks.find(g=>g.key==='processing'),quality=checks.find(g=>g.key==='quality')
+  const processing=checks.find(g=>g.key==='processing')
   assert.deepEqual(processing.fields.map(f=>f.key),['pretreatment','finish','packagingRequirement','handle'])
   assert.deepEqual(issuesFor(processing,{...order,ph:''}),[])
-  assert.deepEqual(issuesFor(quality,{...order,ph:'',dryRub:''}),['ph','dryRub'])
+  const withoutQuality={...order}
+  for(const key of ['ph','warpShrinkage','weftShrinkage','dryRub','wetRub']) delete withoutQuality[key]
+  assert.equal(saveIntake(null,withoutQuality,'已确认',actor,[]).status,'已确认')
   assert.deepEqual(issues(order),[])
   const saved=getFields(saveIntake(null,order,'已确认',actor,[]))
   for(const key of ['pretreatment','finish','packagingRequirement','finishedSize','shrinkageText','warpShrinkage','weftShrinkage','dryRub','wetRub']) assert.equal(saved[key],order[key])

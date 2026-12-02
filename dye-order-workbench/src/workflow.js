@@ -1,4 +1,4 @@
-import { colorFields, colorOrderFields, orderColors, trialRequirementField } from './confirmation.js'
+import { colorFields, colorOrderFields, orderColors, trialRequirementField, trialMetersField, validTrialMeters, requireTrialMeters } from './confirmation.js'
 import { labDepths, labPalette } from './lab-palette.js'
 import { currentInspection } from './trial-cycle.js'
 import dayjs from 'dayjs'
@@ -54,9 +54,22 @@ export function labColorValues(order,line,index) {
   const record=passed?order.lab.colors?.[index]:order.labDraft?.[index]
   const match=record && record.colorCode===line.colorCode && record.color===line.color ? record : {}
   const legacyDye=passed && !order.lab.colors && index===0 ? order.lab.dye : undefined
-  return {colorCode:line.colorCode,shade:line.shade,depth:line.depth,
+  const values={colorCode:line.colorCode,shade:line.shade,depth:line.depth,
     dye:legacyDye || line.requestedDye,sampleType:line.sampleType,...(line.needsTrial && {needsTrial:line.needsTrial}),
+    ...(line.needsTrial==='是' && line.trialMeters!=null && {trialMeters:line.trialMeters}),
     ...match,color:match.paletteName || line.color}
+  if(values.needsTrial!=='是') delete values.trialMeters
+  return values
+}
+
+export function copySampleCodes(order) {
+  if(!order) return []
+  return [...new Set(orderColors(order).map(line=>line.colorCode?.trim()).filter(Boolean))]
+}
+
+function referenceCodes(orders,orderId,referenceId) {
+  return referenceId && referenceId!==orderId
+    ? copySampleCodes(orders.find(order=>order.id===referenceId)) : []
 }
 
 function required(value, label) {
@@ -107,7 +120,7 @@ function actualRoute(card) {
   return processText(card.steps, 'actual')
 }
 
-export function act(order, action, fields, actor, time = new Date().toISOString()) {
+export function act(order, action, fields, actor, time = new Date().toISOString(), orders = []) {
   const stage = stageOf(order)
   const [allowed, title, overrideRole] = actions[action] || []
   if (!stage || !(Array.isArray(allowed) ? allowed.includes(stage) : allowed === stage)) throw new Error('当前环节无法办理此操作，请查看最新订单进度。')
@@ -126,7 +139,8 @@ export function act(order, action, fields, actor, time = new Date().toISOString(
       const {index,key,value}=fields
       const line=orderColors(order)[index]
       const named=key==='paletteName'
-      const field=labFields.find(item=>item.key===(named?'shade':key))
+      const detailTitle={trialMeters:trialMetersField.label,copyOrderId:'参照订单',copyColorCode:'参照色号',copySampleReference:'抄样参照'}[key]
+      const field=detailTitle?{title:detailTitle}:labFields.find(item=>item.key===(named?'shade':key))
       if(!Number.isInteger(index) || !line || !field) throw new Error('请核对色号和审核字段')
       const previous=labColorValues(order,line,index)
       let update={[key]:value}
@@ -138,9 +152,33 @@ export function act(order, action, fields, actor, time = new Date().toISOString(
         update={paletteName:card.name,shade:card.shade,depth:card.depth}
         before=[previous.color,previous.depth].filter(Boolean).join(' / ')
         after=card.name+' / '+card.depth
+      } else if(key==='copySampleReference') {
+        if(previous.sampleType!=='抄样') throw new Error('请先选择抄样')
+        const copyOrderId=required(value?.copyOrderId,'参照订单')
+        const copyColorCode=required(value?.copyColorCode,'参照色号')
+        const codes=referenceCodes(orders,order.id,copyOrderId)
+        if(!codes.length) throw new Error('请选择有色号的其他参照订单')
+        if(!codes.includes(copyColorCode)) throw new Error('请选择该参照订单的色号')
+        if(previous.copyOrderId===copyOrderId && previous.copyColorCode===copyColorCode) return order
+        update={copyOrderId,copyColorCode}
+        before=[previous.copyOrderId,previous.copyColorCode].filter(Boolean).join(' · ')
+        after=[copyOrderId,copyColorCode].join(' · ')
+      } else if(key==='copyOrderId' || key==='copyColorCode') {
+        if(previous.sampleType!=='抄样') throw new Error('请先选择抄样')
+        const codes=referenceCodes(orders,order.id,key==='copyOrderId'?value:previous.copyOrderId)
+        if(key==='copyOrderId' && !codes.length) throw new Error('请选择有色号的其他参照订单')
+        if(key==='copyColorCode' && !codes.includes(value)) throw new Error('请选择该参照订单的色号')
+        if(before===value) return order
+        if(key==='copyOrderId') update.copyColorCode=null
+      } else if(key==='trialMeters') {
+        if(previous.needsTrial!=='是') throw new Error('请先选择需要带布')
+        if(value!==null && !validTrialMeters(value)) throw new Error('带布米数须大于零')
+        if((before ?? null)===value) return order
       } else {
         if(key==='shade' ? !/^#[0-9a-f]{6}$/i.test(value) : !field.options.includes(value)) throw new Error('请核对'+field.title)
         if(before===value) return order
+        if(key==='needsTrial' && value==='否') update.trialMeters=null
+        if(key==='sampleType' && before==='抄样') Object.assign(update,{copyOrderId:null,copyColorCode:null})
       }
       const drafts=[...(order.labDraft||[])]
       const current=drafts[index]
@@ -148,7 +186,7 @@ export function act(order, action, fields, actor, time = new Date().toISOString(
         color:line.color,colorCode:line.colorCode,...update}
       if(key==='shade') delete drafts[index].paletteName
       next.labDraft=drafts
-      event.note=[line.colorCode || '第 '+(index+1)+' 色',field.title,(before || '未填写')+' → '+after].join(' · ')
+      event.note=[line.colorCode || '第 '+(index+1)+' 色',field.title,(before || '未填写')+' → '+(after ?? '未填写')].join(' · ')
       break
     }
     case 'labPass': {
@@ -157,6 +195,12 @@ export function act(order, action, fields, actor, time = new Date().toISOString(
         ...labColorValues(order,line,i),
         dye:required(lines.length>1?fields.dyes?.[i]:fields.dye,'染料类型'),
       }))
+      requireTrialMeters(colors)
+      colors.forEach((line,index)=>{
+        if(line.sampleType==='抄样' && !referenceCodes(orders,order.id,line.copyOrderId).includes(line.copyColorCode)) {
+          throw new Error('请为'+(line.colorCode || '第 '+(index+1)+' 色')+'选择抄样的参照订单和色号')
+        }
+      })
       if(order.labDraft) {
         const updated=lines.map((line,i)=>({...line,color:colors[i].color,shade:colors[i].shade,depth:colors[i].depth,sampleType:colors[i].sampleType}))
         Object.assign(next,colorOrderFields(updated))

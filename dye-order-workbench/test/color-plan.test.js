@@ -3,6 +3,7 @@ import assert from 'node:assert/strict'
 import {updateColorPlan} from '../src/color-plan.js'
 import {plannedOrderColors,displayPlanBath} from '../src/confirmation.js'
 import {act,labColorValues} from '../src/workflow.js'
+import {confirmOrder,saveIntake} from '../src/data.js'
 
 const actor={role:'业务跟单员',name:'林晓'}
 const order={id:'DY-PLAN',status:'待确认',color:'蓝',colorCode:'A',colorRolls:20,colorQtyUnit:'匹',
@@ -16,13 +17,26 @@ test('确认列表逐色登记带布需求，审色沿用登记并可逐色调�
   assert.deepEqual(choices(order),[undefined,undefined])
   assert.deepEqual(choices(saved),['否','是'])
   assert.throws(()=>updateColorPlan(order,0,'needsTrial','其他',actor))
-  const confirmed={...saved,status:'已确认'}
+  assert.throws(()=>confirmOrder(saved,actor),/色号 B.*带布米数/)
+  assert.throws(()=>saveIntake(saved,{},'已确认',actor,[saved]),/色号 B.*带布米数/)
+  for(const amount of [0,-1,Infinity,NaN]) assert.throws(()=>updateColorPlan(saved,1,'trialMeters',amount,actor),/大于零/)
+  assert.throws(()=>updateColorPlan(saved,0,'trialMeters',12,actor),/先选择/)
+  const measured=updateColorPlan(saved,1,'trialMeters',2.75,actor)
+  assert.equal(saveIntake(measured,{},'已确认',actor,[measured]).otherColors[0].trialMeters,2.75)
+  const cleared=updateColorPlan(measured,1,'needsTrial','否',actor)
+  assert.equal(cleared.otherColors[0].trialMeters,null)
+  assert.throws(()=>confirmOrder(updateColorPlan(cleared,1,'needsTrial','是',actor),actor),/带布米数/)
+  const confirmed=confirmOrder(measured,actor)
   assert.throws(()=>updateColorPlan(confirmed,0,'needsTrial','是',actor,'修改'))
   const draft=act(confirmed,'labEdit',{index:0,key:'needsTrial',value:'是'},lab)
-  const approved=act(draft,'labPass',{dyes:['活性染料','酸性染料']},lab)
+  const dyes={dyes:['活性染料','酸性染料']}
+  assert.throws(()=>act(draft,'labPass',dyes,lab),/色号 A.*带布米数/)
+  const filled=act(draft,'labEdit',{index:0,key:'trialMeters',value:1.5},lab)
+  const approved=act(filled,'labPass',dyes,lab)
   assert.deepEqual(choices(draft),['是','是'])
   assert.deepEqual(approved.lab.colors.map(line=>line.needsTrial),['是','是'])
   assert.deepEqual(choices(approved),['是','是'])
+  assert.deepEqual(approved.lab.colors.map(line=>line.trialMeters),[1.5,2.75])
 })
 
 test('每色沿用报单缸数、数量和单位，根据每缸公斤数选择缸型和推荐浴比',()=>{

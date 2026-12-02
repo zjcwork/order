@@ -14,7 +14,7 @@ const stockMeasures=[['stockPacks','件'],['stockRolls','匹'],['stockMeters','�
 const display=value=>value==null || value===''?'—':value
 const prefixFor=index=>index===0?[]:['otherColors',index-1]
 
-function RemainingStock({values,lots,orders}) {
+export function RemainingStock({values,lots=[],orders=[]}) {
   let quantities=stockMeasures.map(([key,unit])=>[unit,values[key]])
   let source='报单中登记的剩余库存'
   if(quantities.every(([,amount])=>amount==null) && values.allocations?.length) {
@@ -31,7 +31,7 @@ function RemainingStock({values,lots,orders}) {
     (amount==null?'—':Number(amount).toLocaleString('zh-CN',{maximumFractionDigits:4}))+' '+unit).join(' / ')}</strong></span></Tooltip>
 }
 
-export default function ColorDetailsTable({values,context,onChange,lots=[],orders=[],validationAttempt=0,originalReport=false}) {
+export default function ColorDetailsTable({values,context,onChange,validationAttempt=0,originalReport=false}) {
   const lines=originalReport ? orderColors(values) : plannedOrderColors(values)
   const rows=lines.map((line,index)=>({...line,index}))
   const {form,disabled,attempted}=context
@@ -110,9 +110,6 @@ export default function ColorDetailsTable({values,context,onChange,lots=[],order
     </div>},
   ]
   return <div className="color-details">
-    <div className="color-table-toolbar"><span>色号明细 <b>{lines.length}</b></span>
-      <RemainingStock values={values} lots={lots} orders={orders}/>
-    </div>
     <Table size="small" bordered pagination={false} rowKey="index" dataSource={rows} columns={columns}
       scroll={{x:columns.reduce((width,column)=>width+column.width,0)}}
       expandable={originalReport ? undefined : {showExpandColumn:false,expandedRowKeys:expanded,expandedRowRender:expandedRow}}/>

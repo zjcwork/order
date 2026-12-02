@@ -1,9 +1,10 @@
 import React, {useEffect, useMemo, useState} from 'react'
-import {Button, DatePicker, Empty, Input, Popover, Progress, Switch, Table, Tag} from 'antd'
+import {Button, DatePicker, Empty, Input, Switch, Table, Tag} from 'antd'
 import {CheckCircleFilled, CloseCircleFilled, PlusOutlined, PrinterOutlined, SearchOutlined} from '@ant-design/icons'
 import dayjs from 'dayjs'
 import {inspectionItems, trialState} from './trial-cards.js'
 import {currentInspection} from './trial-cycle.js'
+import {trialDifferenceRows} from './trial-differences.js'
 import './trial-cards.css'
 
 const tabs = {
@@ -22,7 +23,7 @@ const asMarks = marks => (Array.isArray(marks) ? marks : [marks]).filter(Boolean
 
 function differences(source) {
   const steps = source.steps?.length ? source.steps : [{name:'整卡工艺', planned:source.plannedProcess, actual:source.actualProcess}]
-  return steps.filter(({planned,actual})=>actual?.trim() && planned?.trim() && actual.trim() !== planned.trim())
+  return steps.filter(step=>step.actual?.trim() && step.planned?.trim() && trialDifferenceRows(step).length)
 }
 
 function lastRecordAction(order,record) {
@@ -139,13 +140,17 @@ function Action({action, row, dispatch, busy, children, title}) {
 }
 
 function DifferenceContent({items}) {
-  if (!items.length) return dash
-  function pair(step) {
-    return <div className="trial-compare"><span>设定</span><div>{step.planned}</div><span>实际</span><div>{step.actual}</div></div>
-  }
-  return <div>{pair(items[0])}{items.length>1 && <Popover trigger="click" title="工序记录差异" placement="bottom"
-    content={<div className="trial-comparisons">{items.map((step,index)=><div key={index}><b>{step.name}</b>{pair(step)}</div>)}</div>}>
-    <Button type="link" size="small" className="trial-differences-link">查看全部 {items.length} 道</Button></Popover>}</div>
+  if (!items.length) return '无异常'
+  return items.map((step,index)=><div className="trial-difference-group" key={step.id || index}>
+    {items.length>1 && <strong>{step.name}</strong>}
+    {trialDifferenceRows(step).map(({label,planned,actual})=>{
+      return <div key={label} className="trial-difference-grid trial-difference-value">
+        <span>{label || '工艺说明'}</span>
+        <span>{planned || '-'}</span>
+        <span className="trial-difference-changed">{actual || '-'}</span>
+      </div>
+    })}
+  </div>)
 }
 
 function Result({value}) {
@@ -176,7 +181,12 @@ function boardColumns(tab, {offset,now,role,busy,onCommand}) {
   const fabric = column('品名',125,row=>display(row.fabric))
   const cardNumber = column(tab === 'running' ? '卡号' : '流程卡号',148,row=><button type="button" className="order-code"
     disabled={busy} onClick={()=>onCommand('open',row.order)} title="查看原流程卡">{row.cardId}</button>)
-  const cardTime = column('开卡时间',150,row=>stamp(row.cardTime))
+  const cardTime = column('开卡时间',150,row=>{
+    const opened=stamp(row.cardTime)
+    if(tab!=='running' || opened===dash) return opened
+    const duration=elapsed(row.cardTime,now)
+    return <div className="cell-stack"><span>{opened}</span>{duration!==dash && <small>已开卡 {duration}</small>}</div>
+  })
   const pinned = {fixed:'right'}
   const retry = row=>act(row,'retry','重带',role === '生产科' ? '登记重带原因' : '由生产科办理重带')
   if (tab === 'notice') return [
@@ -194,33 +204,37 @@ function boardColumns(tab, {offset,now,role,busy,onCommand}) {
   ]
   if (tab === 'running') return [
     cardNumber, marks, column('类型',100,({order})=>display(order.orderType)), cardTime,
-    column('当前工段',145,({order:{card}})=><div className="trial-stage-cell">
-      <div><strong>{display(card.operation)}</strong><small>{card.percent ?? 0}%</small></div>
-      <Progress size="small" percent={card.percent ?? 0} showInfo={false} strokeColor="#6575de"/></div>),
-    column('停留时长',146,({order})=><div className="trial-timing">
-      <span><small>开卡</small>{elapsed(order.card.time,now)}</span><span><small>工序</small>{elapsed(operationStart(order),now)}</span></div>),
     column('工序信息',242,({order:{card}})=><ProcessRoute card={card}/>),
+    column('工序停留时长',146,({order})=>elapsed(operationStart(order),now)),
     column('操作',104,row=><div className="trial-actions">{act(row,'open','登记','登记现场进度')}{retry(row)}</div>,pinned),
   ]
   return [
     cardNumber, marks, fabric,
     column('异常工序',122,row=>row.differences.length ? <div className="trial-difference-names">
-      <small>工艺记录有差异</small>{row.differences.map((step,index)=><span key={index}>{step.name}</span>)}</div> : dash),
-    column('异常内容（设定 / 实际）',265,row=><DifferenceContent items={row.differences}/>), cardTime,
-    column('门幅',94,({record})=>record?.width == null ? dash : record.width+' '+(record.widthUnit || record.snapshot?.widthUnit || 'cm')),
-    column('pH值',70,({record})=>display(record?.ph)),
-    column('米样',85,({record})=>display(record?.meterSample)),
-    {title:'验收项目',key:'checks',children:inspectionItems.map(item=>column(item,56,({record})=>checkCell(record?.checks?.[item]),{align:'center'}))},
+      {row.differences.map((step,index)=><span key={step.id || index}>{step.name}</span>)}</div> : '无异常'),
+    {title:'异常内容',key:'differences',align:'center',children:[
+      column('参数',136,row=><DifferenceContent items={row.differences}/>,{onCell:()=>({colSpan:3})}),
+      column('设定',74,()=>null,{align:'center',onCell:()=>({colSpan:0})}),
+      column('实际',74,()=>null,{align:'center',onCell:()=>({colSpan:0})}),
+    ]}, cardTime,
+    column('检测数据',112,({record})=><dl className="trial-compact-facts">
+      <div><dt>门幅</dt><dd>{record?.width == null ? dash : record.width+' '+(record.widthUnit || record.snapshot?.widthUnit || 'cm')}</dd></div>
+      <div><dt>pH值</dt><dd>{display(record?.ph)}</dd></div>
+    </dl>),
+    column('验收项目',180,({record})=><div className="trial-inspection-checks">{inspectionItems.map(item=>
+      <span key={item}><span>{item}</span>{checkCell(record?.checks?.[item])}</span>)}</div>),
     column('备注',170,({record})=> <div className="trial-notes">{display(record?.note)}{record?.confirmationNote && <small>确认意见 · {record.confirmationNote}</small>}
       {record?.retryNote && <small>重带原因 · {record.retryNote}</small>}</div>),
     column('切布',70,row=>row.cut == null ? dash : row.cut?'已切':'未切'),
     ...(tab === 'inspect' ? [] : [
       column('验收人 / 时间',153,({record})=><div className="cell-stack"><span>{display(record.by)}</span><small>{stamp(record.time)}</small></div>),
-      column('验收结果',92,({record})=><Result value={record.result}/>),
-      column('确认结果',100,({record})=> record.confirmation ? <Result value={record.confirmation}/> :
-        <Tag color={tab === 'done' ? 'default':'gold'} bordered={false}>{tab === 'done' ? '已重新带布':'待确认'}</Tag>),
+      column('验收状态',126,({record})=><dl className="trial-compact-facts">
+        <div><dt>验收</dt><dd><Result value={record.result}/></dd></div>
+        <div><dt>确认</dt><dd>{record.confirmation ? <Result value={record.confirmation}/> :
+          <Tag color={tab === 'done' ? 'default':'gold'} bordered={false}>{tab === 'done' ? '已重新带布':'待确认'}</Tag>}</dd></div>
+        <div><dt>打印</dt><dd title={record.printedAt ? stamp(record.printedAt) : undefined}>{record.printedAt?'已打印':'未打印'}</dd></div>
+      </dl>),
       ...(tab === 'done' ? [column('操作人 / 时间',153,({lastAction})=><div className="cell-stack"><span>{lastAction.type} · {display(lastAction.by)}</span><small>{stamp(lastAction.time)}</small></div>)] : []),
-      column('打印状态',96,({record})=><span title={record.printedAt ? stamp(record.printedAt) : undefined}>{record.printedAt?'已打印':'未打印'}</span>),
     ]),
     column('操作',tab === 'done' ? 76 : 122,row=><div className="trial-actions">
       {tab === 'inspect' && act(row,'inspect','登记验收')}
@@ -259,7 +273,7 @@ export default function TrialCardBoard({orders,markForOrder,role,busy,onCommand,
     })
   },[tab,rows])
   const rowSelection = selectable ? {
-    fixed:true, columnWidth:44, preserveSelectedRowKeys:true,
+    columnWidth:'3%', preserveSelectedRowKeys:true,
     selectedRowKeys:selectedRows.map(row=>row.key),
     onChange:keys=>setSelection({tab,keys}),
     getCheckboxProps:row=>({disabled:busy,'aria-label':'选择 '+(row.record?.id || row.cardId)}),
@@ -271,8 +285,18 @@ export default function TrialCardBoard({orders,markForOrder,role,busy,onCommand,
     onBatch(action,selectedRows.map(({order,record})=>({order,record})))
   }
   const current = Math.min(page,Math.max(1,Math.ceil(rows.length/size)))
-  const columns = boardColumns(tab,{offset:(current-1)*size,now,role,busy,onCommand})
-  const tableWidth = columns.reduce((sum,col)=>sum+(col.width || col.children.reduce((n,child)=>n+child.width,0)),0)
+  const rawColumns = boardColumns(tab,{offset:(current-1)*size,now,role,busy,onCommand})
+  const tableWidth = rawColumns.reduce((sum,col)=>sum+(col.width || col.children.reduce((n,child)=>n+child.width,0)),0)
+  function fitColumns(items) {
+    return items.map(item=>{
+      const fitted={...item,width:item.width ? item.width/tableWidth*(selectable?97:100)+'%' : undefined,
+        onCell:row=>({...item.onCell?.(row),'data-label':item.key==='参数'?'异常内容':item.title})}
+      delete fitted.fixed
+      if(item.children) fitted.children=fitColumns(item.children)
+      return fitted
+    })
+  }
+  const columns=fitColumns(rawColumns)
   function apply(next) {setInputs(next); setQuery(next); setPage(1); setSelection({tab,keys:[]})}
   function changeTab(key) {
     if (key !== tab) {setSelection({tab:key,keys:[]}); setPage(1); onTabChange(key)}
@@ -299,7 +323,7 @@ export default function TrialCardBoard({orders,markForOrder,role,busy,onCommand,
         aria-label={tabs[tab].date} value={inputs.range} onChange={range=>setInputs({...inputs,range})}/></div>
       <Button type="primary" htmlType="submit">查询</Button><Button onClick={()=>apply(blankQuery)}>重置</Button>
     </form>
-    <div className="table-wrap"><Table key={tab} size="middle" rowKey="key" columns={columns} dataSource={rows} rowSelection={rowSelection} scroll={{x:tableWidth+(selectable?44:0)}}
+    <div className="table-wrap"><Table key={tab} size="middle" tableLayout="fixed" rowKey="key" columns={columns} dataSource={rows} rowSelection={rowSelection}
       pagination={{current,pageSize:size,total:rows.length,showSizeChanger:true,pageSizeOptions:[10,20,50],
         showTotal:count=>'共 '+count+' 条',onChange:(p,s)=>{setPage(s===size?p:1);setSize(s)}}}
       locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE}

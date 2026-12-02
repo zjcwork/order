@@ -1,8 +1,9 @@
 import React,{useEffect,useRef,useState} from 'react'
-import {AutoComplete,Input,InputNumber,Modal,Radio} from 'antd'
+import {AutoComplete,Input,InputNumber,Modal} from 'antd'
 import {planningFields} from './color-plan'
 import {plannedOrderColors,trialRequirementField} from './confirmation'
 import {labColorValues} from './workflow'
+import TrialRequirementControl from './TrialRequirementControl'
 import './color-plan.css'
 
 function PlanInput({row,field,role,busy,onSave}) {
@@ -57,11 +58,8 @@ function PlanInput({row,field,role,busy,onSave}) {
 export default function ColorPlanControl({field,row,role,busy,onSave}) {
   if(field===trialRequirementField.key) {
     const {order,line,index}=row
-    const value=labColorValues(order,line,index).needsTrial
-    if(order.status==='已确认' || role!=='业务跟单员') return value || '—'
-    return <Radio.Group size="small" className="order-trial-choice" value={value} disabled={busy}
-      aria-label={(line.colorCode || '第 '+(index+1)+' 色')+' · '+trialRequirementField.label}
-      options={trialRequirementField.choices} onChange={event=>onSave(order,index,field,event.target.value)}/>
+    return <TrialRequirementControl row={row} values={labColorValues(order,line,index)}
+      readOnly={order.status==='已确认' || role!=='业务跟单员'} disabled={busy} onSave={onSave}/>
   }
   const props={row,role,busy,onSave}
   const title=role!=='业务跟单员'?'切换至业务跟单员后可编辑':undefined

@@ -49,13 +49,13 @@ export function BlendInputs({fibers,value,onChange}) {
     if (percent!=null && (!Number.isFinite(percent) || percent<0 || percent>100)) return
     const next=new Map(percentages)
     if (percent==null) next.delete(fiber)
-    else next.set(fiber,percent)
+    else next.set(fiber,Math.round(percent))
     onChange(formatFiberPercentages(fibers,next))
   }
   return <div role="group" aria-label="总比例" className="inbound-blend-inputs">
     {(!percentages || [...percentages.keys()].some(name=>!fibers.includes(name))) && <small>原总比例 {value}</small>}
     {fibers.length ? fibers.map(fiber=><label key={fiber}>{fiber}
-      <InputNumber aria-label={fiber+'比例'} min={0} max={100} precision={2} addonAfter="%"
+      <InputNumber aria-label={fiber+'比例'} min={0} max={100} precision={0} addonAfter="%"
         value={percentages?.get(fiber) ?? null} onChange={percent=>change(fiber,percent)} placeholder="输入"/>
     </label>) : <small>请先选择经向或纬向成分</small>}
   </div>

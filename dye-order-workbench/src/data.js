@@ -1,5 +1,5 @@
 import dayjs from 'dayjs'
-import { checks, fiberNames, reportFields, reportColorKeys, issuesFor, orderColors, photoReport, reportedFabricSpecs } from './confirmation.js'
+import { checks, fiberNames, reportFields, reportColorKeys, issuesFor, orderColors, photoReport, reportedFabricSpecs, requireTrialMeters } from './confirmation.js'
 import { readLots, validateAllocations, warehouseKey } from './warehouse.js'
 import { act } from './workflow.js'
 import { applyTrialAction, inspectionItems } from './trial-cards.js'
@@ -67,7 +67,7 @@ export function fieldRules(key, label) {
 }
 
 export function getFields(o) {
-  const keys = ['client','mark','qty','qtyUnit','due','shade','process','note','priority','checkVersion','photoSource','stockExcluded','allocations','otherColors',
+  const keys = ['client','mark','referenceMark','qty','qtyUnit','due','shade','process','note','priority','checkVersion','photoSource','stockExcluded','allocations','otherColors',
     'reportVersion','orderType','sales','reportLots','requirements','widthMin','widthMax','finishedWidthUnit','weightMin','weightMax','finishedWeightUnit',
     ...reportColorKeys,...reportFields.map(f=>f.key)]
   return Object.fromEntries(keys.filter(k=>o[k] !== undefined).map(k=>[k,o[k]]))
@@ -99,6 +99,12 @@ function demoColorFields(source) {
   return {color,colorCode,shade,colorVats,colorQtyUnit,colorRolls,bathRaw,otherColors}
 }
 
+const demoRequirements={
+  finishedWidth:'150–155 cm',finishedWeight:'180 ± 5 g/m²',shrinkage:'≤3%',
+  pretreatment:'重烧毛',packagingRequirement:'打短卷',handle:'手感按标样',
+  ph:'4.0–7.5',warpShrinkage:'≤3%',weftShrinkage:'≤3%',dryRub:'≥4 级',wetRub:'≥3–4 级',
+}
+
 export function seed(base = today()) {
   const first = ['待确认','待补充','已确认','待确认','待补充','已确认']
   const rest = [...Array(16).fill('待确认'), ...Array(6).fill('待补充'), ...Array(20).fill('已确认')]
@@ -109,6 +115,7 @@ export function seed(base = today()) {
     const submitted = base.subtract(reportDays[i], 'day').hour(10).minute(48 - (i-reportDays.indexOf(reportDays[i]))*6)
     const quantity=demoQuantities[i%demoQuantities.length]
     const o = {
+      ...demoRequirements,demoRequirementsVersion:1,
       id: 'DY-' + submitted.format('YYMMDD') + '-' + String(48-i).padStart(3,'0'),
       created: submitted.toISOString(), client: clients[i%8], fabric: f[0], orderType:i%7?'正常订单':'试样单',
       composition:i<demoOrdersWithoutRatio ? fiberNames(f[1]) : f[1],
@@ -191,7 +198,9 @@ function upgradeDemoOrders(rows) {
       order.original?.colorCode===legacyShade.code && order.original?.color===legacyShade.name
     const missingDemoVats=order.colorVats==null && order.original?.colorVats==null && order.colorCode===demoShades[shadeIndex].colorCode
     const legacyKg=order.colorQtyUnit==='kg' && order.original?.colorQtyUnit==='kg'
-    if(order.mark && !updateComposition && !legacyColors && !missingDemoVats && !legacyKg) return order
+    const missingRequirements=!order.demoRequirementsVersion && Object.keys(demoRequirements)
+      .every(key=>order[key]==null && order.original?.[key]==null)
+    if(order.mark && !updateComposition && !legacyColors && !missingDemoVats && !legacyKg && !missingRequirements) return order
     if(!order.created || !dayjs(order.created).isValid()) return order
     const base=dayjs(order.created).startOf('day').add(reportDays[index],'day')
     const key=base.valueOf()
@@ -223,10 +232,11 @@ function upgradeDemoOrders(rows) {
     if([order.otherColors,order.original.otherColors].some(colors=>colors!=null &&
       !candidates.some(expected=>JSON.stringify(colors)===JSON.stringify(expected)))) return order
     const compositionFields=updateComposition?{composition:demo.composition}:{}
+    const requirementFields=missingRequirements?{...demoRequirements,demoRequirementsVersion:1}:{}
     const reported=demoColorFields(demo.original)
-    return {...order,...compositionFields,mark:demo.mark,...reported,
+    return {...order,...compositionFields,...requirementFields,mark:demo.mark,...reported,
       ...(order.card && demo.scheduledVatNo && {scheduledVatNo:demo.scheduledVatNo,planQtyUnit:demo.planQtyUnit,otherColors:demo.otherColors}),
-      original:{...order.original,...compositionFields,mark:demo.mark,...reported},
+      original:{...order.original,...compositionFields,...(missingRequirements?demoRequirements:{}),mark:demo.mark,...reported},
       ...(order.lab?.decision==='通过' && demo.lab && {lab:{...order.lab,color:demo.color,colorCode:demo.colorCode,colors:demo.lab.colors}})}
   })
 }
@@ -326,11 +336,24 @@ export async function persistLots(change, storage = localStorage) {
   return globalThis.navigator?.locks ? navigator.locks.request(storeKey,commit) : commit()
 }
 
+export function confirmOrder(order,actor) {
+  if(actor?.role!=='业务跟单员') throw new Error('请切换至业务跟单员确认订单')
+  if(!actor.name?.trim()) throw new Error('请填写经办人')
+  if(order?.status!=='待确认') throw new Error('仅可确认待确认订单')
+  requireTrialMeters(orderColors(order))
+  return {...order,status:'已确认',
+    original:order.original || structuredClone(getFields(order)),
+    history:[...(order.history || []),{time:new Date().toISOString(),by:actor.name.trim(),
+      department:actor.role,action:'确认订单并送化验室'}],
+  }
+}
+
 export function saveIntake(previous, fields, status, actor, live, sourceLot) {
   if (actor.role !== '业务跟单员') throw new Error('请切换至业务跟单员办理报单')
   if (previous?.status === '已确认') throw new Error('该订单已经确认，请进入审核与带布')
   const source=previous || sourceLot || (fields.photoSource ? photoReport() : null)
   const updated = {...previous, ...fields, ...reportedFabricSpecs(source)}
+  if(status==='已确认') requireTrialMeters(orderColors(updated))
   if (updated.checkVersion && status === '已确认') {
     if (!updated.client?.trim() || !Number.isFinite(updated.qty) || updated.qty <= 0) throw new Error('请填写客户和订单数量')
     const pending = checks.filter(group => issuesFor(group,updated).length)

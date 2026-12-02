@@ -1,5 +1,18 @@
 .color-details {min-width:0}
 .lab-color-control .ant-select {width:100%}
+.copy-sample-fields {display:grid;gap:4px;margin-top:4px}
+.copy-sample-trigger.ant-btn{max-width:100%;height:auto;padding:0;font-size:11px;line-height:1.5;text-align:left;white-space:normal;overflow-wrap:anywhere}
+.copy-sample-trigger.ant-btn>span{min-width:0;white-space:normal;overflow-wrap:anywhere}
+.copy-sample-picker .ant-modal-body{min-width:0}
+.copy-sample-search{display:flex;align-items:center;flex-wrap:wrap;gap:14px 20px;padding:12px 0 20px}
+.copy-sample-search label{display:flex;align-items:center;gap:8px;color:#536078;font-size:13px}
+.copy-sample-search label>span{white-space:nowrap}
+.copy-sample-search .ant-input,.copy-sample-search .ant-select{width:210px}
+.copy-sample-search-actions{display:flex;gap:8px;margin-left:auto}
+.copy-sample-picker .ant-table-cell{overflow-wrap:anywhere;font-size:12px}
+.copy-sample-picker .ant-tag{margin:0;white-space:normal;font-size:11px}
+.copy-sample-picker .copy-sample-selected>td{background:#e8efff!important}
+@media(max-width:600px){.copy-sample-search label{width:100%}.copy-sample-search .ant-input,.copy-sample-search .ant-select{width:0;flex:1}}
 .lab-color-control .ant-radio-group {display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px}
 .lab-color-control .ant-radio-wrapper {margin:0;white-space:nowrap;font-size:12px}
 .lab-palette-trigger.ant-btn {width:100%;display:flex;align-items:center;justify-content:flex-start;gap:6px}
@@ -23,10 +36,8 @@
 .table-wrap.order-list-table .ant-table-tbody>tr>td {padding:8px 12px!important;overflow-wrap:anywhere}
 .table-wrap.order-list-table .ant-table-tbody>tr>td.order-mark-column {padding-left:21px!important}
 .table-wrap.order-list-table .ant-table-thead>tr>th:nth-child(5) {padding-right:12px!important}
-.color-table-toolbar,.color-row-actions,.color-line-name,.color-plan-inputs {display:flex;align-items:center}
-.color-table-toolbar {justify-content:space-between;flex-wrap:wrap;gap:8px;margin-bottom:12px;color:#475873;font-size:13px}
-.color-table-toolbar b {padding:1px 6px;border-radius:4px;background:#eff2fb;color:#4b60b9;font-variant-numeric:tabular-nums}
-.color-stock {color:#68758a;font-size:12px}
+.color-row-actions,.color-line-name,.color-plan-inputs {display:flex;align-items:center}
+.color-stock {color:#68758a;font-size:12px;text-align:right}
 .color-stock strong {color:#40558e;font-weight:550;font-variant-numeric:tabular-nums}
 .color-details .ant-table-thead>tr>th {white-space:nowrap;color:#40516d;background:#f4f6fa}
 .color-details .ant-table-cell {overflow-wrap:anywhere;font-size:12px}

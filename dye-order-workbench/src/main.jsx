@@ -7,7 +7,7 @@ import dayjs from 'dayjs'
 import 'dayjs/locale/zh-cn'
 import 'antd/dist/reset.css'
 import './style.css'
-import {clients,intakeColors,saveIntake,readOrders,persistOrder,persistTrialBatch,ensureTrialCardDemos,statuses,storeKey,today} from './data'
+import {clients,intakeColors,saveIntake,confirmOrder,readOrders,persistOrder,persistTrialBatch,ensureTrialCardDemos,statuses,storeKey,today} from './data'
 import {FabricArt,Swatch} from './Graphics'
 import Editor from './Editor'
 import NewOrderReport from './NewOrderReport'
@@ -178,7 +178,7 @@ function Workbench(){
     const fields = {...values}
     if(action==='issue' && page==='trial-cards') fields.requiresAcceptance=true
     if (dayjs.isDayjs(fields.due)) fields.due = fields.due.format('YYYY-MM-DD')
-    const row = await persist(previous => act(previous,action,fields,{role,name:staff[role]}))
+    const row = await persist((previous,live) => act(previous,action,fields,{role,name:staff[role]},undefined,live))
     if (!row) return
     if(page==='trial-cards' && ['issue','finish'].includes(action)){
       setTrialTab(trialState(row))
@@ -188,9 +188,13 @@ function Workbench(){
     return true
   }
   const saveLabField = (order,index,key,value) =>
-    persist(previous=>act(previous,'labEdit',{index,key,value},{role,name:staff[role]}),order)
+    persist((previous,live)=>act(previous,'labEdit',{index,key,value},{role,name:staff[role]},undefined,live),order)
   const savePlanField = (order,index,key,value,reason) =>
     persist(previous=>updateColorPlan(previous,index,key,value,{role,name:staff[role]},reason),order)
+  const confirmListedOrder = async order => {
+    const saved=await persist(previous=>confirmOrder(previous,{role,name:staff[role]}),order)
+    if(saved) api.success('订单已确认，已送化验室审核')
+  }
   const saveTrial = async (action,order,fields) => {
     const details=action==='inspect'?{...fields,marks:searchInfo.get(order.id)?.marks}:fields
     const row=await persist(previous=>applyTrialAction(previous,action,details,{role,name:staff[role]}),order)
@@ -215,22 +219,34 @@ function Workbench(){
     const extraFields = reportFields.filter(field=>!exportedKeys.has(field.key))
     const colorColumn=(o,key)=>plannedOrderColors(o).map(c=>(key==='bathRaw' ? c.recommendedBath || c.bathRaw : c[key])??'').join('\n')
     const headers = ['订单编号','客户名称','品名','成分','颜色','色号','色号报单数量','订单数量','数量单位','交货日期','状态','白坯克重','克重单位','白坯门幅','门幅单位','报单建议工艺','后整理','备注','审核环节','审核染料','带布卡号','带布负责人','计划完成','当前工序','带布进度','实际工艺','带布结果','完工时间','核定工艺','工艺审核人','审核时间','带布卡拟用工艺','逐道执行记录',...extraFields.map(f=>f.label+(f.unit?' ('+f.unit+')':'')),'库存领用','计划用布量 (米)']
+    const trialColumn=(order,key)=>plannedOrderColors(order).map((line,index)=>labColorValues(order,line,index)[key] ?? '').join('\n')
     const rows = colorReview ? [
-      ['订字','面料品名','色号','浴比',...labFields.map(field=>field.title)],
+      ['订字','面料品名','色号','浴比',...labFields.map(field=>field.title),'带布米数（米）','抄样参照订单','抄样参照色号'],
       ...filtered.flatMap(order=>plannedOrderColors(order).map((line,index)=>{
         const values=labColorValues(order,line,index)
         return [searchInfo.get(order.id).marks.join(' / '),order.fabric,line.colorCode,
-          displayPlanBath(line),...labFields.map(f=>f.key==='shade'?[values.color,values.shade].filter(Boolean).join(' '):values[f.key])]
+          displayPlanBath(line),...labFields.map(f=>f.key==='shade'?[values.color,values.shade].filter(Boolean).join(' '):values[f.key]),values.trialMeters,values.copyOrderId,values.copyColorCode]
       })),
-    ] : [[...headers,trialRequirementField.label],...filtered.map(o=>[o.id,o.client,o.fabric,o.composition,colorColumn(o,'color'),colorColumn(o,'colorCode'),plannedOrderColors(o).map(reportedColorQuantity).join('\n'),o.qty,o.qtyUnit||'kg',o.due,o.status,o.weight,o.weightUnit||'g/m²',o.width,o.widthUnit||'cm',o.process,o.finish,o.note,
+    ] : [[...headers,trialRequirementField.label,'带布米数（米）'],...filtered.map(o=>[o.id,o.client,o.fabric,o.composition,colorColumn(o,'color'),colorColumn(o,'colorCode'),plannedOrderColors(o).map(reportedColorQuantity).join('\n'),o.qty,o.qtyUnit||'kg',o.due,o.status,o.weight,o.weightUnit||'g/m²',o.width,o.widthUnit||'cm',o.process,o.finish,o.note,
       stages[stageOf(o)]?.label,o.lab?.dye,o.card?.id,o.card?.owner,o.card?.due,o.card?.operation,
       o.card ? o.card.percent+'%' : '',o.card?.actualProcess,o.card?.result,o.card?.finishedAt,o.review?.process,o.review?.by,o.review?.time,o.card?.plannedProcess,
       o.card?.steps?.map((step,i)=>(i+1)+'. '+step.name+' · '+step.percent+'% · '+(step.actual||'尚未登记')).join('\n'),...extraFields.map(f=>f.key==='metersPerRoll' && o.stockExcluded?'':colorFields.some(c=>c.key===f.key)?colorColumn(o,f.key):f.key==='reportedAt'?reportTime(o):o[f.key]),o.stockExcluded?'本单无需领布':(o.allocations||[]).map(line=>[line.lotId,line.quantity,(o.reportLots||lots).find(lot=>lot.id===line.lotId)?.unit].filter(v=>v!=null).join(' ')).join('\n'),requiredMeters(o),
-      plannedOrderColors(o).map((line,index)=>labColorValues(o,line,index).needsTrial || '').join('\n')])]
+      trialColumn(o,'needsTrial'),trialColumn(o,'trialMeters')])]
     const url=URL.createObjectURL(new Blob(['\uFEFF'+rows.map(r=>r.map(safeCSV).join(',')).join('\r\n')],{type:'text/csv;charset=utf-8;'}))
     const a=document.createElement('a');a.href=url;a.download=(colorReview?'染序颜色审核-':'染序订单-')+dayjs().format('YYYYMMDD')+'.csv';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);api.success('已导出 '+filtered.length+' 笔订单')
   }
   const openOrder=o=>{setEditor({order:o});setNotice(false)}
+  const orderRow=({order})=>colorReview ? {} : {
+    className:'order-detail-row',tabIndex:busy?-1:0,
+    onClick:event=>{
+      if(busy || !event.currentTarget.contains(event.target)) return
+      if(event.target.closest('button,a,input,select,textarea,label,[role="button"],[role="combobox"],.ant-select,.ant-input-number,.order-plan-inputs,.order-plan-field,.trial-requirement-control')) return
+      openOrder(order)
+    },
+    onKeyDown:event=>{
+      if(!busy && event.target===event.currentTarget && event.key==='Enter') openOrder(order)
+    },
+  }
   const orderCell=row=>({rowSpan:row.rowSpan})
   const commonCols=[
     {title:'订字',key:'marks',width:120,className:'order-mark-column',onCell:orderCell,render:(_,{order})=>{
@@ -254,7 +270,7 @@ function Workbench(){
   const cols=colorReview ? [...commonCols,bathColumn,
     ...labFields.map(field=>({
       key:field.key,title:field.title,width:field.width,
-      render:(_,row)=><LabColorControl field={field} row={row} role={role} busy={busy} onSave={saveLabField}/>,
+      render:(_,row)=><LabColorControl field={field} row={row} orders={orders} role={role} busy={busy} onSave={saveLabField}/>,
     })),
     ...(reviewTab==='待审核'?[{
       title:'操作',key:'labReview',width:80,fixed:'right',onCell:orderCell,
@@ -268,7 +284,7 @@ function Workbench(){
     bathColumn,
     {title:trialRequirementField.label,key:trialRequirementField.key,width:123,render:(_,row)=><ColorPlanControl field={trialRequirementField.key} row={row} role={role} busy={busy} onSave={savePlanField}/>},
     {title:'交货日期',dataIndex:['order','due'],width:109,onCell:orderCell,render:(v,{order})=><div className="cell-stack due"><span>{order.factoryDue||v||'待补充'}</span>{order.priority&&<small className="urgent"><ThunderboltFilled/>加急</small>}</div>},
-    {title:'操作',width:76,onCell:orderCell,render:(_,{order})=><button className="action-link" onClick={()=>setEditor({order,amendment:order.status==='已确认'})}>{order.status==='已确认'?'修改':order.status==='待补充'?'补充':'核对'}<RightOutlined/></button>},
+    {title:'操作',width:76,onCell:orderCell,render:(_,{order})=><button className="action-link" disabled={busy} onClick={()=>order.status==='待确认'?confirmListedOrder(order):setEditor({order,amendment:order.status==='已确认'})}>{order.status==='已确认'?'修改':order.status==='待补充'?'补充':'确认'}<RightOutlined/></button>},
   ]
   const numPages=Math.max(1,Math.ceil(filtered.length/pageSize)),visiblePage=Math.min(current,numPages)
   const listed=filtered.slice((visiblePage-1)*pageSize,visiblePage*pageSize).flatMap(order=>{
@@ -291,7 +307,7 @@ function Workbench(){
       <section className="list-card"><div className="panel-head"><div className="section-label"><span className="section-line"/><h2>订单列表</h2></div><div className="head-buttons"><Button className="flow-shortcut" icon={<AuditOutlined/>} onClick={()=>go('workflow')}>审核与带布</Button><Button icon={<ExportOutlined/>} onClick={exportCsv}>导出</Button><Button type="primary" icon={<PlusOutlined/>} onClick={()=>setEditor({order:null})}>新建订单</Button></div></div>
       <nav className="order-tabs" aria-label={colorReview?'按颜色审核状态筛选':'按订单状态筛选'}>{tabs.map(([name,count])=><button key={name} className={tab===name?'chosen':''} onClick={()=>changeTab(name)} aria-pressed={tab===name}>{name}<em>{count}</em></button>)}</nav>
       {sampleScope&&<div className="sample-scope"><span>关联色样</span><Tag color="geekblue" closable onClose={()=>{setSampleScope(null);applyQuery({...query,client:undefined})}}>{[sampleScope.fabric,sampleScope.color,sampleScope.colorCode,sampleScope.client].filter(Boolean).join(' · ')}</Tag></div>}
-      <div className="table-wrap order-list-table"><Table rowKey="key" columns={cols} dataSource={listed} pagination={false} size="middle" tableLayout="fixed" scroll={{x:cols.reduce((sum,col)=>sum+col.width,0)}} locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="没有符合条件的订单">{activeFilter&&<Button onClick={clear}>重置筛选</Button>}</Empty>}}/></div>
+      <div className="table-wrap order-list-table"><Table rowKey="key" columns={cols} dataSource={listed} onRow={orderRow} pagination={false} size="middle" tableLayout="fixed" scroll={{x:cols.reduce((sum,col)=>sum+col.width,0)}} locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="没有符合条件的订单">{activeFilter&&<Button onClick={clear}>重置筛选</Button>}</Empty>}}/></div>
       <footer className="list-footer"><span>共 <b>{filtered.length}</b> 笔订单</span><div className="pager"><Pagination size="small" current={visiblePage} total={filtered.length} pageSize={pageSize} onChange={setCurrent} showSizeChanger={false} showLessItems/><Select size="small" aria-label="每页订单数" value={pageSize} options={[6,12,24].map(n=>({value:n,label:n+' 条/页'}))} onChange={v=>{setPageSize(v);setCurrent(1)}}/></div></footer>
     </section></>:page==='workflow'?<ReviewBoard orders={orders} onOpen={openOrder}/>:page==='colors'?<ColorArchive orders={orders} onRelated={relatedSample}/>:<section className="list-card archive"><div className="panel-head"><div className="section-label"><span className="section-line"/><h2>{page==='clients'?'客户列表':'订单操作记录'}</h2></div><Input prefix={<SearchOutlined/>} allowClear value={archiveSearch} onChange={e=>setArchiveSearch(e.target.value)} placeholder={page==='history'?'搜索订单号或操作':'搜索客户名称'}/></div>
       {page==='history'?<Table rowKey="key" pagination={{pageSize:10,showSizeChanger:false}} scroll={{x:580}} dataSource={orders.flatMap(o=>(o.history||[]).map((h,i)=>({...h,id:o.id,order:o,key:o.id+'-'+i}))).filter(h=>(h.id+h.action+eventDetail(h)).includes(archiveSearch)).sort((a,b)=>b.time.localeCompare(a.time))} columns={[{title:'操作时间',dataIndex:'time',render:t=>dayjs(t).format('YYYY-MM-DD HH:mm')},{title:'订单编号',dataIndex:'id',render:(id,r)=><button className="order-code" onClick={()=>openOrder(r.order)}>{id}</button>},{title:'操作内容',dataIndex:'action',render:(value,h)=><div className="cell-stack"><span>{value}</span>{eventDetail(h)&&<small className="log-detail">{eventDetail(h)}</small>}</div>},{title:'操作人',dataIndex:'by',render:(by,h)=><div className="cell-stack"><span>{by}</span><small>{h.department||'业务跟单员'}</small></div>}]}/>:<div className="catalog-grid">{customerNames.filter(name=>name.includes(archiveSearch)).map(name=>{

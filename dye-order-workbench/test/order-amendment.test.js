@@ -4,10 +4,44 @@ import {amendConfirmedOrder} from '../src/order-amendment.js'
 import {colorOrderFields, orderColors, photoReport, reportTime} from '../src/confirmation.js'
 import {getFields, persistOrder, saveIntake, seed, storeKey} from '../src/data.js'
 import {act, stageOf} from '../src/workflow.js'
+import {orderProcessingRows} from '../src/order-report.js'
 
 const actor = {name:'林晓',role:'业务跟单员'}
 const labActor = {name:'陈宁',role:'化验室'}
 const amend = (order,fields,reason='客户更新来样') => amendConfirmedOrder(order,fields,reason,actor)
+
+test('参考订字可暂存并在确认后修改，变更时间、人员、原因和字段值一起保存',()=>{
+  const first=saveIntake({id:'DY-MARK',status:'待确认',mark:'本单'}, {referenceMark:'阳光1982'},'待确认',actor,[])
+  assert.equal(getFields(first).referenceMark,'阳光1982')
+  const saved=amend({...first,status:'已确认'},{referenceMark:'华锦2601'},'客户更换参考订字')
+  const event=saved.history.at(-1)
+  assert.equal(saved.mark,'本单')
+  assert.equal(saved.referenceMark,'华锦2601')
+  assert.ok(Number.isFinite(Date.parse(event.time)))
+  assert.equal(event.by,actor.name)
+  assert.equal(event.note,'客户更换参考订字')
+  assert.deepEqual(event.changes,[{label:'参考订字',before:'阳光1982',after:'华锦2601'}])
+})
+
+test('加工要求多选沿用旧单内容，明细与汇总同步保存并可删除',()=>{
+  const order=complete()
+  const rows=orderProcessingRows(order)
+  const source=structuredClone(order)
+  const added=[...rows,{category:'烧毛要求',indicator:'重烧毛',content:'双面处理'},
+    {category:'包装要求',indicator:'打短卷',content:'每卷 50 米'}]
+  const saved=amend(order,{requirements:added})
+  assert.deepEqual(order,source)
+  assert.deepEqual(saved.requirements,added)
+  assert.equal(saved.pretreatment,'重烧毛：双面处理')
+  assert.equal(saved.packagingRequirement,'打短卷：每卷 50 米')
+  assert.equal(saved.handle,order.handle)
+  assert.deepEqual(saved.original,order.original)
+  const changed=added.map(row=>row.category==='包装要求'?{...row,content:'每卷 40 米'}:row)
+  const updated=amend(saved,{requirements:changed.filter(row=>row.category!=='烧毛要求')})
+  assert.equal(updated.pretreatment,null)
+  assert.equal(updated.packagingRequirement,'打短卷：每卷 40 米')
+  assert.ok(updated.history.at(-1).changes.some(change=>change.label==='加工要求'))
+})
 
 function complete() {
   return saveIntake(null,{...photoReport(),client:'华锦纺织',sizing:'无浆',warp:'棉',weft:'粘胶',edge:'无',

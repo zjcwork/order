@@ -1,5 +1,5 @@
 import {orderColors,reportTime} from './confirmation.js'
-import {stageOf} from './workflow.js'
+import {labColorValues,stageOf} from './workflow.js'
 
 export const emptyOrderQuery={term:'',start:'',end:'',sales:undefined,client:undefined}
 
@@ -33,4 +33,17 @@ export function matchesOrderQuery(order,info,query) {
     && (!query.start || info.date>=query.start)
     && (!query.end || (!!info.date && info.date<=query.end))
     && (!term || info.keywords.some(text=>text.includes(term)))
+}
+
+export function referenceMarksFor(order,orders=[],lots=[]) {
+  const lotsById=new Map(lots.map(lot=>[lot.id,lot]))
+  const marksByOrder=new Map(orders.filter(other=>other.id!==order.id)
+    .map(other=>[other.id,orderSearchInfo(other,lotsById).marks]))
+  const choices=new Set([...marksByOrder.values()].flat())
+  const linked=orderColors(order).flatMap((line,index)=>{
+    const reviewed=labColorValues(order,line,index)
+    const references=[line.referenceOrder?.trim(),reviewed.sampleType==='抄样' && reviewed.copyOrderId]
+    return references.flatMap(reference=>marksByOrder.get(reference) || (choices.has(reference)?[reference]:[]))
+  })
+  return {choices:[...choices],linked:[...new Set(linked)]}
 }

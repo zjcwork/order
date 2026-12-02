@@ -38,7 +38,7 @@ export function reportedFabricSpecs(source) {
 const quantityUnits=['匹','米','kg','件','码']
 export const colorFields = [
   input('colorCode','色号'), input('color','颜色'), input('depth','深浅',{suggest:['浅色','中色','深色']}),
-  input('colorNote','颜色备注',{optional:true}),select('sampleType','打样类型',['打样','大货','复样']),
+  input('colorNote','颜色备注',{optional:true}),select('sampleType','打样类型',['打样','大货','复样','抄样']),
   numeric('colorVats','颜色缸数','缸',{min:1,integer:true}),numeric('colorRolls','颜色总量'),select('colorQtyUnit','颜色数量单位',['匹','米']),
   numeric('vats','预排缸数','缸',{min:1,integer:true}),numeric('rolls','预排总量'),select('planQtyUnit','预排数量单位',quantityUnits),
   input('vatType','排缸类型',{suggest:['小缸','中缸','大缸']}),input('scheduledVatNo','排产缸号',{optional:true}),numeric('vatWeight','预估缸重','kg'),
@@ -47,7 +47,7 @@ export const colorFields = [
   input('matchRef','对色依据',{hint:'填写色样、色卡号或选择参考订单'}),
 ]
 
-export const checks = [
+const reportGroups = [
   {key:'basic',title:'白坯信息',overview:true,fields:[
     input('fabric','品名'),numeric('width','白坯门幅'),select('widthUnit','门幅单位',['cm','英寸']),
     numeric('weight','白坯克重'),select('weightUnit','克重单位',['g/m²','g']),input('sizing','浆料',{hint:'填写浆料或未上浆'}),
@@ -79,14 +79,24 @@ export const checks = [
     input('reportedAt','报单时间',{type:'datetime'}),input('clientDue','期望交期',{type:'expectation'}),input('factoryDue','厂内交期',{type:'datetime'}),
   ]},
 ]
+export const checks=reportGroups.filter(group=>group.key!=='quality')
 const stockReportFields=[
   numeric('stockPacks','剩余库存（件）','件',{min:0}),numeric('stockRolls','剩余库存（匹）','匹',{min:0}),
   numeric('stockMeters','剩余库存（米）','米',{min:0}),numeric('metersPerRoll','实际每匹米数','米/匹'),
 ]
-export const reportFields=checks.flatMap(group=>group.key==='delivery'?[...stockReportFields,...group.fields]:group.fields)
+export const reportFields=reportGroups.flatMap(group=>group.key==='delivery'?[...stockReportFields,...group.fields]:group.fields)
 
 export const trialRequirementField=select('needsTrial','是否需要带布',['是','否'])
-export const reportColorKeys=['fullProcess','reportedRolls','reportedMeters','requestedDye',trialRequirementField.key]
+export const referenceMarkField=input('referenceMark','参考订字',{optional:true})
+export const trialMetersField=numeric('trialMeters','带布米数','米')
+export const reportColorKeys=['fullProcess','reportedRolls','reportedMeters','requestedDye',trialRequirementField.key,trialMetersField.key]
+export function validTrialMeters(value) {
+  return Number.isFinite(value) && value>0
+}
+export function requireTrialMeters(lines) {
+  const index=lines.findIndex(line=>line.needsTrial==='是' && !validTrialMeters(line.trialMeters))
+  if(index>=0) throw new Error('请为'+(lines[index].colorCode?'色号 '+lines[index].colorCode:'第 '+(index+1)+' 色')+' 填写大于零的带布米数')
+}
 const colorKeys=[...colorFields.map(f=>f.key),...reportColorKeys,'shade']
 export function orderColors(order) {
   const first=Object.fromEntries(colorKeys.filter(k=>order[k]!=null).map(k=>[k,order[k]]))

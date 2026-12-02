@@ -12,3 +12,7 @@
 .order-plan-field .ant-select {width:100%}
 .order-trial-choice.ant-radio-group {display:flex;align-items:center;gap:8px}
 .order-trial-choice .ant-radio-wrapper {margin:0;white-space:nowrap;font-size:12px}
+.trial-requirement-control {display:grid;gap:4px;min-width:0}
+.trial-requirement-control .ant-input-affix-wrapper {width:100%;max-width:112px}
+.order-detail-row {cursor:pointer}
+.order-detail-row:focus-visible {outline:2px solid #7d8deb;outline-offset:-2px}

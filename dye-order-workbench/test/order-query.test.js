@@ -1,8 +1,20 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {emptyOrderQuery,groupColorReviews,matchesOrderQuery,orderSearchInfo} from '../src/order-query.js'
+import {emptyOrderQuery,groupColorReviews,matchesOrderQuery,orderSearchInfo,referenceMarksFor} from '../src/order-query.js'
 import {readOrders,samples,seed} from '../src/data.js'
 import {orderColors,reportedColorQuantity} from '../src/confirmation.js'
+
+test('参考订字从引用的订单及其批次取值，候选去重并排除本单',()=>{
+  const order={id:'DY-1',mark:'当前订字',referenceOrder:'DY-2',otherColors:[{referenceOrder:'DY-3'},{referenceOrder:'DY-2'}]}
+  const others=[order,{id:'DY-2',original:{mark:'历史订字'}},{id:'DY-3',allocations:[{lotId:'B1'}]},
+    {id:'DY-4',reportLots:[{id:'B2',mark:'历史订字'}]}]
+  assert.deepEqual(referenceMarksFor(order,others,[{id:'B1',mark:'批次订字'}]),{
+    linked:['历史订字','批次订字'],choices:['历史订字','批次订字'],
+  })
+  const copy={id:'DY-1',colorCode:'C',color:'红',lab:{decision:'通过',
+    colors:[{colorCode:'C',color:'红',sampleType:'抄样',copyOrderId:'DY-2',copyColorCode:'B'}]}}
+  assert.deepEqual(referenceMarksFor(copy,others).linked,['历史订字'])
+})
 
 test('审色标签按订单计数，区分暂存、通过、退回和重新送审',()=>{
   const pending={status:'已确认',labDraft:[{},{}],otherColors:[{}]}

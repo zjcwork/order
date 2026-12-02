@@ -35,15 +35,14 @@ export default function StockBoard({lots,balances,demo,busy,onDetail,onReturn,on
   const columns=[
     {title:'序号',width:58,render:(_,row,index)=>(current-1)*size+index+1},
     {...textColumn('订字','mark',115),sorter:(a,b)=>(a.lot.mark||'').localeCompare(b.lot.mark||'','zh-CN')},
-    textColumn('品名','fabric',130),textColumn('业务员','sales',85),
-    {...textColumn('客户','client',85),sorter:(a,b)=>(a.lot.client||'').localeCompare(b.lot.client||'','zh-CN')},
+    textColumn('品名','fabric',130),
     {title:'收货数量',width:125,render:(_,{lot})=>receiptQuantity(lot)},
     {title:'库存数量',width:125,render:(_,{lot})=>stockQuantity(lot,balances.get(lot.id).stock)},
     {title:'可用数量',width:125,render:(_,{lot})=>{
       const {available}=balances.get(lot.id)
       return available===0?'无可用数量':stockQuantity(lot,available)
     }},
-    textColumn('收货类型','type',104),textColumn('规格','spec',100),
+    textColumn('收货类型','type',104),
     {title:'在库天数',dataIndex:'days',width:82,sorter:(a,b)=>a.days-b.days},
     {title:'进仓日期',width:162,sorter:(a,b)=>a.arrived.valueOf()-b.arrived.valueOf(),render:(_,row)=>row.arrived.format('YYYY-MM-DD HH:mm:ss')},
     textColumn('坯布批次','id',135),

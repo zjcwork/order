@@ -1,8 +1,8 @@
-import {colorFields,colorIssues,orderColors,plannedOrderColors,trialRequirementField} from './confirmation.js'
+import {colorFields,colorIssues,orderColors,plannedOrderColors,trialRequirementField,trialMetersField,validTrialMeters} from './confirmation.js'
 import {dependentVatFields} from './vat-planning.js'
 import {getFields} from './data.js'
 
-export const planningFields=[...colorFields.filter(field=>['vats','rolls','vatType','vatWeight'].includes(field.key)),trialRequirementField]
+export const planningFields=[...colorFields.filter(field=>['vats','rolls','vatType','vatWeight'].includes(field.key)),trialRequirementField,trialMetersField]
 
 export function updateColorPlan(order,index,key,value,actor,reason='') {
   if(actor?.role!=='业务跟单员') throw new Error('请切换至业务跟单员编辑预排资料')
@@ -11,14 +11,17 @@ export function updateColorPlan(order,index,key,value,actor,reason='') {
   const line=orderColors(order)[index]
   if(!field || !Number.isInteger(index) || !line) throw new Error('请核对色号和预排字段')
   if(typeof value==='string') value=value.trim() || null
-  if(key===trialRequirementField.key) {
-    if(order.status==='已确认') throw new Error('订单已确认，请在颜色审核中核对带布需求')
-    if(!field.choices.includes(value)) throw new Error('请选择是否需要带布')
+  if(order.status==='已确认' && (key==='needsTrial' || key==='trialMeters')) throw new Error('订单已确认，请在颜色审核中核对带布需求')
+  if(key==='needsTrial' && !field.choices.includes(value)) throw new Error('请选择是否需要带布')
+  if(key==='trialMeters') {
+    if(line.needsTrial!=='是') throw new Error('请先选择需要带布')
+    if(value!==null && !validTrialMeters(value)) throw new Error('带布米数须大于零')
   }
   if(value!==null && colorIssues({...line,[key]:value}).includes(key)) throw new Error('请填写有效的'+field.label)
   if(value===(line[key] ?? null)) return order
   if(order.status==='已确认' && !reason.trim()) throw new Error('请填写变更原因')
   const patch={[key]:value}
+  if(key==='needsTrial' && value==='否') patch.trialMeters=null
   for(const dependent of dependentVatFields(key)) patch[dependent]=null
   if(key==='rolls' && line.rolls==null) patch.planQtyUnit=line.planQtyUnit
   const next=index===0 ? {...order,...patch} : {...order,otherColors:order.otherColors.map((row,i)=>

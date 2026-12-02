@@ -8,9 +8,9 @@ const fabricKeys = ['fabric','width','widthUnit','weight','weightUnit']
 const lotKeys = ['id','unit','client','sales','mark','receipt','receivedAt','storedAt','type','receiver','team',
   'spec','composition','warp','weft','location','packaging','packs','rolls','meters','yards','length','lengthUnit',
   'rollsPerPack','metersPerRoll']
-const processingFields = {
+export const processingFields = {
   手感要求:'handle', 包装要求:'packagingRequirement', 烧毛要求:'pretreatment', 丝光要求:'pretreatment',
-  磨毛要求:'finish', 拉毛要求:'finish', 后整理要求:'finish',
+  磨毛要求:'finish', 拉毛要求:'finish', 后整理要求:'finish',前道要求:'pretreatment',
 }
 const text = value => typeof value === 'string' ? value.trim() : ''
 const blank = value => value == null || (typeof value === 'string' && !value.trim())
@@ -61,6 +61,7 @@ function colorLine(row,index) {
     if (!Number.isFinite(amount) || amount <= 0) throw new Error(label + name + '须大于零')
   }
   return {color,colorCode:text(row.colorCode), fullProcess:row.fullProcess !== false, requestedDye:text(row.requestedDye),
+    ...(text(row.referenceOrder) && {referenceOrder:text(row.referenceOrder)}),
     sampleType:text(row.sampleType), colorNote:text(row.colorNote), colorVats,reportedRolls,reportedMeters,
     colorRolls:reportedMeters, colorQtyUnit:'米', vats:colorVats, rolls:reportedMeters, planQtyUnit:'米'}
 }
@@ -87,7 +88,8 @@ function finishedRange(draft,name,label,units) {
     [unitKey]:unit, [field]:range + ' ' + unit}
 }
 
-function processingRequirements(rows = []) {
+export function processingRequirements(rows = []) {
+  if(!Array.isArray(rows)) throw new Error('请核对加工要求')
   const requirements = rows.map(row => ({
     category:requiredText(row?.category,'要求类别'), indicator:requiredText(row?.indicator,'要求指标'), content:text(row?.content),
   }))
@@ -100,6 +102,15 @@ function processingRequirements(rows = []) {
   }
   const processing = Object.fromEntries(Array.from(groups,([field,lines]) => [field,lines.join('；')]))
   return {...processing,requirements}
+}
+
+export function orderProcessingRows(values) {
+  const rows=(values.requirements || []).map(row=>({...row}))
+  const represented=new Set(rows.map(row=>processingFields[row.category]))
+  for(const [key,category] of [['handle','手感要求'],['packagingRequirement','包装要求'],['pretreatment','前道要求'],['finish','后整理要求']]) {
+    if(!represented.has(key) && text(values[key])) rows.push({category,indicator:text(values[key]),content:''})
+  }
+  return rows
 }
 
 export function buildOrderReport(draft,lots,orders) {
