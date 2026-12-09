@@ -71,7 +71,7 @@ function LegacyPlan({card, busy, onAct, onClose}) {
 
 const differs = step => Boolean(step.actual?.trim()) && step.planned.trim() !== step.actual.trim()
 
-export function StepComparison({card, review, stage, role, onRole, onAct, busy}) {
+export function StepComparison({card, review, stage, onAct, busy}) {
   const [selected,setSelected]=useState(null)
   const [importing,setImporting]=useState(false)
   const [changesOnly,setChangesOnly]=useState(false)
@@ -81,14 +81,12 @@ export function StepComparison({card, review, stage, role, onRole, onAct, busy})
     return <div className="step-comparison">
       <div className="step-plan-heading"><h4>拟用与实际工艺对照</h4><Tag>旧卡整卡记录</Tag></div>
       <div className="legacy-pair"><div><span>拟用工艺</span><p>{card.plannedProcess}</p></div><div><span>实际工艺</span><p>{review?.process || card.actualProcess || '尚未登记'}</p></div></div>
-      {canImport && <Button onClick={()=>role==='生产科'?setImporting(true):onRole('生产科')}>
-        {role==='生产科'?'补录工序明细':'切换至生产科补录工序'}
-      </Button>}
+      {canImport && <Button disabled={busy} onClick={()=>setImporting(true)}>补录工序明细</Button>}
       {importing && <LegacyPlan card={card} busy={busy} onClose={()=>setImporting(false)} onAct={onAct}/>}
     </div>
   }
   const isReview=stage==='review'||stage==='approved'
-  const canReport=stage==='running'&&role==='带布执行'
+  const canReport=stage==='running'
   const changes=steps.filter(differs).length
   const visible=steps.map((s,i)=>({...s,position:i+1})).filter(s=>!isReview || !changesOnly || differs(s))
   const columns=[

@@ -128,7 +128,7 @@ function RecordedChecks({ checks = {} }) {
   )}</ul>
 }
 
-function InspectionDetails({ record }) {
+export function InspectionDetails({ record }) {
   return <>
     <Facts entries={[
       ['实测门幅', measure(record.width, record.widthUnit || record.snapshot?.widthUnit || 'cm')], ['实测 pH 值', record.ph],
@@ -140,14 +140,11 @@ function InspectionDetails({ record }) {
   </>
 }
 
-export function TrialConfirmationDialog({ order, record, onCancel, onSubmit, busy }) {
-  const [form] = Form.useForm()
+export function TrialConfirmationFields({record}) {
+  const form=Form.useFormInstance()
   const failed = record.result === '不合格'
   const result = Form.useWatch('result', form)
-  return <EntryDialog form={form} title="带布结果确认" action="保存确认" busy={busy} onCancel={onCancel} onSubmit={onSubmit}
-    initialValues={{ result: failed ? '不通过' : undefined }}>
-    <CardHeading order={order}/>
-    <InspectionDetails record={record}/>
+  return <>
     <Form.Item name="result" label="确认结果" rules={required('请选择确认结果')}>
       <Radio.Group options={[{ value: '通过', label: '通过', disabled: failed }, { value: '不通过', label: '不通过' }]}/>
     </Form.Item>
@@ -155,15 +152,29 @@ export function TrialConfirmationDialog({ order, record, onCancel, onSubmit, bus
       <Input.TextArea autoSize={{ minRows: 2, maxRows: 5 }} maxLength={1000}
         placeholder={result === '不通过' ? '说明不通过的原因和复带要求' : '填写确认意见（选填）'}/>
     </Form.Item>
+  </>
+}
+
+export function TrialConfirmationDialog({ order, record, onCancel, onSubmit, busy }) {
+  const [form] = Form.useForm()
+  return <EntryDialog form={form} title="工艺确认" action="保存确认" busy={busy} onCancel={onCancel} onSubmit={onSubmit}
+    initialValues={{ result: record.result==='不合格' ? '不通过' : undefined }}>
+    <CardHeading order={order}/>
+    <InspectionDetails record={record}/>
+    <TrialConfirmationFields record={record}/>
   </EntryDialog>
 }
 
-export function TrialRetryDialog({ order, onCancel, onSubmit, busy }) {
+const retryReasons = ['门幅不符', '修订工艺', '其他原因']
+
+export function TrialRetryDialog({ onCancel, onSubmit, busy }) {
   const [form] = Form.useForm()
-  return <EntryDialog form={form} title="重新带布" action="确认重新带布" onCancel={onCancel} onSubmit={onSubmit} busy={busy}>
-    <CardHeading order={order}/>
-    <Form.Item name="note" label="重新带布原因" rules={requiredText('请填写重新带布原因')}>
-      <Input.TextArea autoFocus rows={3} maxLength={1000} placeholder="填写需调整的工序或带布要求"/>
+  const reason = Form.useWatch('note', form)
+  const prompt = '请选择带布原因'
+  return <EntryDialog form={form} title="重新带布" action="保存" width={520} onCancel={onCancel} busy={busy}
+    disabled={!retryReasons.includes(reason)} onSubmit={onSubmit}>
+    <Form.Item name="note" label={prompt} rules={required(prompt)}>
+      <Radio.Group aria-label={prompt} options={options(retryReasons)}/>
     </Form.Item>
   </EntryDialog>
 }
@@ -184,7 +195,7 @@ function BatchInspection({ entries, markForOrder, busy, onCancel, onSubmit }) {
       <Button disabled={!index || busy} onClick={() => setIndex(index - 1)}>上一张</Button><div>{buttons}</div>
     </div>}>
     <Facts entries={[['流程卡号', order.card?.id], ['订字', markText(markForOrder(order))], ['品名', order.fabric]]}/>
-    <InspectionFields key={order.id} path={['cards', index]}/>
+    <InspectionFields key={order.card.id} path={['cards', index]}/>
   </EntryDialog>
 }
 
@@ -201,7 +212,7 @@ export function TrialBatchDialog({ action, entries, markForOrder, busy, onCancel
     disabled={blocked} busy={busy} onCancel={onCancel}
     onSubmit={({ note }) => { if (!blocked) return onSubmit(entries.map(() => ({ result: decision, note: note || '' }))) }}>
     <table className="trial-batch-confirm-table"><thead><tr><th>流程卡号</th><th>订字</th><th>验收结果</th></tr></thead>
-      <tbody>{entries.map(({ order, record }) => <tr key={order.id}>
+      <tbody>{entries.map(({ order, record }) => <tr key={record.id}>
         <td>{record?.snapshot?.cardId || order.card?.id || '—'}</td>
         <td>{markText(record?.snapshot?.marks ?? record?.snapshot?.mark ?? markForOrder(order)) || '—'}</td>
         <td>{record?.result || '—'}</td>

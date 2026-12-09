@@ -1,19 +1,19 @@
-import React,{useMemo,useRef,useState} from 'react'
-import {Drawer,Form,Input,InputNumber,Select,Button,Tabs,Table,Alert,AutoComplete,Modal} from 'antd'
+import React,{useRef,useState} from 'react'
+import {Drawer,Form,Input,InputNumber,Select,Button,Tabs,Alert,AutoComplete,Modal} from 'antd'
 import {CheckOutlined,SaveOutlined,ClockCircleOutlined,EyeOutlined} from '@ant-design/icons'
-import dayjs from 'dayjs'
 import OrderFlow from './OrderFlow'
+import OrderChangeHistory from './OrderChangeHistory'
 import StockAllocation from './StockAllocation'
 import ReportSummary from './ReportSummary'
 import ConfirmationChecklist from './ConfirmationChecklist'
-import {checks,colorOrderFields,issuesFor,orderColors,reportColorKeys,reportedFabricSpecs,reportTime,referenceMarkField} from './confirmation'
+import {checks,colorOrderFields,issuesFor,orderColors,reportColorKeys,reportedFabricSpecs,reportTime,referenceMarkFields} from './confirmation'
 import {clients,fieldRules,intakeColors,getFields} from './data'
-import {orderSearchInfo,referenceMarksFor} from './order-query'
+import {orderSearchInfo} from './order-query'
 
 const opt = list => list.map(value=>({value,label:value}))
 const [quantityRule]=fieldRules('qty','订单数量')
 const validQuantity=value=>Number.isFinite(value) && value>=quantityRule.min && value<=quantityRule.max
-const amendmentKeys=[...checks.flatMap(group=>group.fields.map(field=>field.key)),...reportColorKeys,referenceMarkField.key,'shade']
+const amendmentKeys=[...checks.flatMap(group=>group.fields.map(field=>field.key)),...reportColorKeys,...referenceMarkFields.map(field=>field.key),'shade']
 const cleanField=value=>typeof value==='string' ? value.trim() || null : value ?? null
 
 function amendmentFields(initial, current) {
@@ -43,24 +43,8 @@ function Original({order,orders,lots}){
   const [form]=Form.useForm()
   const values={...original,...reportedFabricSpecs(original)}
   return <Form name="original-report" className="order-form" layout="vertical" form={form} initialValues={values} disabled>
-    <ConfirmationChecklist form={form} values={values} referenceMarks={referenceMarksFor({...original,id:order.id},orders,lots)} originalReport disabled/>
+    <ConfirmationChecklist form={form} order={{...original,id:order.id}} values={values} orders={orders} lots={lots} originalReport disabled/>
   </Form>
-}
-
-function ChangeHistory({history=[]}) {
-  const records=history.filter(entry=>entry.changes?.length || entry.action==='修改已确认订单')
-    .map((entry,index)=>({...entry,key:index})).reverse()
-  const columns=[
-    {title:'变更时间',dataIndex:'time',width:165,render:value=>value?dayjs(value).format('YYYY-MM-DD HH:mm:ss'):'—'},
-    {title:'变更人',dataIndex:'by',width:90},
-    {title:'变更原因',dataIndex:'note',width:200},
-    {title:'变更内容',render:(_,entry)=>entry.changes?.length
-      ? <ul className="order-change-details">{entry.changes.map((change,i)=><li key={i}>
-          <strong>{change.label}</strong> {change.before || '未填写'} → {change.after || '未填写'}
-        </li>)}</ul> : entry.operation || '未记录'},
-  ]
-  return <Table size="small" columns={columns} dataSource={records} pagination={false} scroll={{x:720}}
-    locale={{emptyText:'暂无变更记录'}}/>
 }
 
 function MissingOrderInfo({initial,values,onApply,onClose}) {
@@ -78,11 +62,13 @@ function MissingOrderInfo({initial,values,onApply,onClose}) {
   </Modal>
 }
 
-export default function Editor({order,onClose,onSave,onAmend,onAct,onTrialQueue,role,onRole,busy,references,lots,orders,amendment=false}){
+export default function Editor({order,onClose,onSave,onAmend,onAct,onTrialQueue,busy,references,lots,orders,amendment=false,confirmationDetails=false}){
   const locked=order.status==='已确认',amending=locked && amendment
-  const showFlow=locked && !amending,canEdit=!showFlow && role==='业务跟单员'
+  const readOnly=locked && !amending
+  const showFlow=readOnly && !confirmationDetails,canEdit=!readOnly
   const [form]=Form.useForm()
   const [editingBasics,setEditingBasics]=useState(false)
+  const [warpEdited,setWarpEdited]=useState(false)
   const [amendmentDraft,setAmendmentDraft]=useState(null)
   const [tab,setTab]=useState(showFlow?'flow':'form'),[error,setError]=useState(''),[attempts,setAttempts]=useState(0)
   const [active,setActive]=useState('overview')
@@ -94,7 +80,6 @@ export default function Editor({order,onClose,onSave,onAmend,onAct,onTrialQueue,
     if(key!=='overview') requestAnimationFrame(()=>sheetRef.current?.querySelector('[data-check-group="'+key+'"]')?.scrollIntoView({block:'start'}))
   }
   const source=reportedFabricSpecs(order)
-  const referenceMarks=useMemo(()=>referenceMarksFor(order,orders,lots),[order,orders,lots])
   const initial={weightUnit:'g/m²',widthUnit:'cm',qtyUnit:'kg',priority:false,reportedAt:reportTime(order),referenceMark:order.original?.referenceMark,...getFields(order),...source,...colorOrderFields(orderColors(order))}
   const values=Form.useWatch(v=>v,{form,preserve:true})||initial
   const needsOrderInfo=!initial.client?.trim() || !validQuantity(initial.qty)
@@ -109,7 +94,7 @@ export default function Editor({order,onClose,onSave,onAmend,onAct,onTrialQueue,
       return
     }
     setError('')
-    setAmendmentDraft({changes,reason:''})
+    setAmendmentDraft({changes:{...changes,...(warpEdited && {warpEdited:true})},reason:''})
   }
   const save=async confirm=>{
     setTab('form')
@@ -141,14 +126,17 @@ export default function Editor({order,onClose,onSave,onAmend,onAct,onTrialQueue,
     }
     const status=confirm?'已确认':missing.length || !clean.client || !clean.qty?'待补充':'待确认'
     const due=clean.factoryDue?.slice(0,10)||legacyDue||''
-    onSave({...intakeColors(clean,order),checkVersion:1,due},status)
+    onSave({...intakeColors(clean,order),...(warpEdited && {warpEdited:true}),checkVersion:1,due},status)
   }
   const summary=tab==='original' ? order.original||order : showFlow ? order : values
   const summaryMarks=orderSearchInfo({...order,...summary},new Map((lots||[]).map(lot=>[lot.id,lot]))).marks
-  const editPanel=<Form form={form} layout="vertical" disabled={!canEdit || busy} initialValues={initial} onValuesChange={()=>setError('')} className="order-form">
+  const editPanel=<Form form={form} layout="vertical" disabled={!canEdit || busy} initialValues={initial} onValuesChange={changed=>{
+    if (Object.hasOwn(changed,'warp')) setWarpEdited(true)
+    setError('')
+  }} className="order-form">
     {!locked && order?.lab?.decision==='退回' && <Alert type="warning" showIcon message={'化验室退回 · '+order.lab.note}/>}
     {error&&<Alert message={error} type="warning" showIcon closable onClose={()=>setError('')}/>}
-    <ConfirmationChecklist sheetRef={sheetRef} onColorChange={lines=>{form.setFieldsValue(colorOrderFields(lines));setError('')}} form={form} values={values} active={active} onSelect={showGroup} references={references} referenceMarks={referenceMarks} lots={lots} orders={orders} attempts={attempts}
+    <ConfirmationChecklist sheetRef={sheetRef} onColorChange={lines=>{form.setFieldsValue(colorOrderFields(lines));setError('')}} form={form} order={order} values={values} active={active} onSelect={showGroup} references={references} lots={lots} orders={orders} attempts={attempts}
       disabled={!canEdit||busy} legacyDue={legacyDue} fabricSource={!locked && canEdit ? source : undefined}/>
     {!locked && hasBatchEntry && <StockAllocation values={values} lots={lots} orders={orders} order={order} disabled={!canEdit||busy}/>}
   </Form>
@@ -164,17 +152,15 @@ export default function Editor({order,onClose,onSave,onAmend,onAct,onTrialQueue,
       </dl>
       {tab==='form' && !locked && canEdit && needsOrderInfo && <Button size="small" disabled={busy} onClick={()=>setEditingBasics(true)}>补齐订单资料</Button>}
     </div>} footer={<div className="editor-footer">
-      <Button onClick={onClose} disabled={savingAmendment}>{showFlow?'关闭':'取消'}</Button>
-      {!showFlow && !canEdit && <Button type="primary" onClick={()=>onRole('业务跟单员')}>切换至跟单员办理</Button>}
+      <Button onClick={onClose} disabled={savingAmendment}>{readOnly?'关闭':'取消'}</Button>
       {canEdit && (amending ? <Button type="primary" loading={busy} icon={<SaveOutlined/>} onClick={prepareAmendment}>保存修改</Button> :
         <div><Button disabled={busy} icon={<SaveOutlined/>} onClick={()=>save(false)}>{hasBatchEntry||values.stockExcluded?'保存报单':'暂存资料'}</Button><Button type="primary" loading={busy} icon={<CheckOutlined/>} onClick={()=>save(true)}>确认订单</Button></div>)}
     </div>}>
     <Tabs activeKey={tab} onChange={setTab} items={[
-      showFlow
-        ? {key:'flow',label:'审核与带布',children:<OrderFlow order={order} onAct={onAct} onTrialQueue={onTrialQueue} role={role} onRole={onRole} busy={busy}/>}
-        : {key:'form',label:locked?'订单资料':'资料核对',children:editPanel,forceRender:true},
+      ...(showFlow ? [{key:'flow',label:'审核与带布',children:<OrderFlow order={order} onAct={onAct} onTrialQueue={onTrialQueue} busy={busy}/>}] : []),
+      {key:'form',label:amending?'订单资料':readOnly?'信息核对':'资料核对',children:editPanel,forceRender:!showFlow},
       {key:'original',label:<><EyeOutlined/> 原始报单</>,children:order.original?.reportVersion?<ReportSummary report={order.original}/>:<Original order={order} orders={orders} lots={lots}/>},
-      {key:'history',label:<><ClockCircleOutlined/> 变更记录</>,children:<ChangeHistory history={order.history}/>},
+      {key:'history',label:<><ClockCircleOutlined/> 变更记录</>,children:<OrderChangeHistory history={order.history}/>},
     ]}/>
     {amendmentDraft && <Modal open title="填写变更原因" okText="确认保存" cancelText="取消"
       confirmLoading={busy} closable={!busy} keyboard={!busy} maskClosable={false} cancelButtonProps={{disabled:busy}}

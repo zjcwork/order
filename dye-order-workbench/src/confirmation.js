@@ -20,6 +20,26 @@ export function fiberNames(value) {
     .split(/[\n/、,;+|]+/).map(name=>name.trim()).filter(Boolean).join('、')
 }
 
+function warpCompositionKey(value) {
+  const names=fiberNames(value).split('、').map(name=>name.trim()).filter(name=>name && name!=='未填写' && name!=='—')
+  return [...new Set(names)].sort().join('、')
+}
+
+export function sameWarpComposition(a,b) {
+  return warpCompositionKey(a)===warpCompositionKey(b)
+}
+
+export function originalWarpNotice(order,current) {
+  let original=order.original?.warp
+  if (!order.original) {
+    const change=order.history?.flatMap(event=>event.changes || []).find(item=>item.label==='经向成分')
+    original=change ? change.before : order.warp
+  }
+  const reported=warpCompositionKey(original)
+  const selected=warpCompositionKey(current)
+  return reported && selected && reported!==selected ? original.trim() : null
+}
+
 // Values already supplied by a report or a warehouse lot are authoritative during confirmation.
 export function reportedFabricSpecs(source) {
   const specs={}
@@ -36,9 +56,16 @@ export function reportedFabricSpecs(source) {
 }
 
 const quantityUnits=['匹','米','kg','件','码']
+export const sampleTypeChoices=['打样','抄样','不打不抄']
+export function normalizeSampleType(value,fallback='不打不抄') {
+  const type=String(value ?? '').trim()
+  if (type==='大货') return '不打不抄'
+  if (type==='复样') return '打样'
+  return sampleTypeChoices.includes(type) ? type : fallback
+}
 export const colorFields = [
   input('colorCode','色号'), input('color','颜色'), input('depth','深浅',{suggest:['浅色','中色','深色']}),
-  input('colorNote','颜色备注',{optional:true}),select('sampleType','打样类型',['打样','大货','复样','抄样']),
+  input('colorNote','颜色备注',{optional:true}),select('sampleType','打样类型',sampleTypeChoices),
   numeric('colorVats','颜色缸数','缸',{min:1,integer:true}),numeric('colorRolls','颜色总量'),select('colorQtyUnit','颜色数量单位',['匹','米']),
   numeric('vats','预排缸数','缸',{min:1,integer:true}),numeric('rolls','预排总量'),select('planQtyUnit','预排数量单位',quantityUnits),
   input('vatType','排缸类型',{suggest:['小缸','中缸','大缸']}),input('scheduledVatNo','排产缸号',{optional:true}),numeric('vatWeight','预估缸重','kg'),
@@ -87,7 +114,11 @@ const stockReportFields=[
 export const reportFields=reportGroups.flatMap(group=>group.key==='delivery'?[...stockReportFields,...group.fields]:group.fields)
 
 export const trialRequirementField=select('needsTrial','是否需要带布',['是','否'])
-export const referenceMarkField=input('referenceMark','参考订字',{optional:true})
+export const referenceMarkFields=[
+  input('referenceMark','参考订字',{optional:true}),
+  input('referenceMarkOrderId','参考订单号',{optional:true}),
+  input('referenceMarkColorCode','参考色号',{optional:true}),
+]
 export const trialMetersField=numeric('trialMeters','带布米数','米')
 export const reportColorKeys=['fullProcess','reportedRolls','reportedMeters','requestedDye',trialRequirementField.key,trialMetersField.key]
 export function validTrialMeters(value) {
@@ -104,7 +135,7 @@ export function orderColors(order) {
     const colorQtyUnit=line.colorQtyUnit || (line.colorRolls!=null && order.qtyUnit) ||
       (line.reportedMeters!=null?'米':line.reportedRolls!=null?'匹':order.qtyUnit || '匹')
     const planQtyUnit=(line.rolls!=null && line.planQtyUnit) || colorQtyUnit
-    return {...line,colorQtyUnit,planQtyUnit}
+    return {...line,sampleType:normalizeSampleType(line.sampleType),colorQtyUnit,planQtyUnit}
   })
 }
 export function colorQuantityText(line,planned=false) {
@@ -119,7 +150,8 @@ export function colorQuantityText(line,planned=false) {
 export function plannedOrderColors(order) {
   return planVatLines(order,orderColors(order))
 }
-export function colorOrderFields([first,...otherColors]) {
+export function colorOrderFields(lines) {
+  const [first,...otherColors]=lines.map(line=>({...line,sampleType:normalizeSampleType(line.sampleType)}))
   return {...Object.fromEntries(colorKeys.map(key=>[key,first[key]??null])),otherColors}
 }
 export function reportedColorQuantity(line) {

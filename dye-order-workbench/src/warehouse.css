@@ -20,6 +20,7 @@
 .inbound-list-search .ant-select{width:124px}
 .inbound-list .ant-table-cell-fix-right .ant-btn-link{padding-inline:2px}
 .inbound-mark-cell{cursor:text}
+.inbound-field-error{color:#cf3329;font-size:12px;line-height:1.5;margin-top:4px}
 .inbound-cell-action{display:block;width:100%;min-height:30px;text-align:left;overflow-wrap:anywhere;border:0;background:none;padding:0;color:var(--primary,#465bc4);cursor:pointer}
 .inbound-cell-action:hover{text-decoration:underline}
 .inbound-cell-action:disabled{color:inherit;cursor:default;text-decoration:none}
@@ -31,6 +32,7 @@
 .fiber-directions-editable .fiber-name-blend{flex-wrap:nowrap}
 .fiber-directions-editable .fiber-direction-swatch{margin-block:auto}
 .fiber-directions-editable .fiber-direction-swatch{min-height:210px}
+.wh-required-mark{color:#ff4d4f;margin-inline-end:4px;font-family:SimSun,sans-serif}
 .inbound-fabric-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px}
 .inbound-fabric-fields>.ant-form-item:first-child,.inbound-fabric-fields>.ant-form-item:last-child{grid-column:1/-1}
 .inbound-blend-inputs{display:flex;align-items:center;flex-wrap:wrap;gap:8px 18px}

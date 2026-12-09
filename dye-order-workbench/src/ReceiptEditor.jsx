@@ -4,7 +4,7 @@ import { CheckOutlined, DeleteOutlined, PlusOutlined, SaveOutlined } from '@ant-
 import dayjs from 'dayjs'
 import { options } from './WarehouseForms'
 import { receiptTypes } from './warehouse'
-import { receiptAmountField, receiptNumbers, receiptSalesNames, requiredReceiptUnits } from './receipts'
+import { receiptAmountField, receiptNumbers, receiptSalesNames, requiredReceiptUnits, roundReceiptEntry } from './receipts'
 import './receipt-editor.css'
 import InboundSelect from './InboundSelect'
 import {isCustomerLeftMark} from './inbound-catalog'
@@ -22,8 +22,7 @@ function initialLine(lot = {}) {
   }
   const field = receiptAmountField[line.unit]
   if (field && !Object.hasOwn(lot, field) && lot.quantity != null) line[field] = lot.quantity
-  if (Number.isFinite(line.meters)) line.meters = Math.round(line.meters)
-  return line
+  return roundReceiptEntry(line)
 }
 
 function suggestions(lots, key, extras = []) {
@@ -74,7 +73,7 @@ function ReceiptLine({ field, index, unit, legacyYards, receipt, batch, removabl
   const inputs = <>
     <Cell>{unitField}</Cell>
     {standardUnits.map(value=><Cell key={value}><Measure name={name(receiptAmountField[value])} label={value+'数'} unit={table?undefined:value}
-      needed={requiredUnits.includes(value)} inactive={value!=='米' && value!==unit} integer={value==='米'}/></Cell>)}
+      needed={requiredUnits.includes(value)} inactive={value!=='米' && value!==unit} integer={value==='匹' || value==='米'}/></Cell>)}
     {legacyYards && <Cell><Measure name={name('yards')} label="实收码数" unit="码" needed={unit==='码'} inactive={unit!=='码'}/></Cell>}
     <Cell className="receipt-length-field">
       <Form.Item label="单件长度" htmlFor={'receipt-length-' + field.key}>
@@ -88,8 +87,8 @@ function ReceiptLine({ field, index, unit, legacyYards, receipt, batch, removabl
     <Cell><Form.Item name={name('packaging')} label="包装方式">
       {table ? <Radio.Group aria-label="包装方式" options={options(['匹装','卷装'])} optionType="button"/> : <Select options={options(['匹装','卷装'])}/>}
     </Form.Item></Cell>
-    <Cell><Measure name={name('rollsPerPack')} label="估算匹数/件" unit={table?undefined:'匹'} inactive={metersOnly}/></Cell>
-    <Cell><Measure name={name('metersPerRoll')} label="估算米数/匹" unit={table?undefined:'米'} inactive={metersOnly}/></Cell>
+    <Cell><Measure name={name('rollsPerPack')} label="估算匹数/件" unit={table?undefined:'匹'} inactive={metersOnly} integer/></Cell>
+    <Cell><Measure name={name('metersPerRoll')} label="估算米数/匹" unit={table?undefined:'米'} inactive={metersOnly} integer/></Cell>
     <Cell><TextField name={name('spec')} label="规格"/></Cell>
     <Cell><TextField name={name('note')} label="备注"/></Cell>
   </>
@@ -167,8 +166,7 @@ export default function ReceiptEditor({ rows, lots = [], customers = [], salesNa
       const { lines, ...header } = form.getFieldsValue()
       const result = lines.map(line => {
         const field = receiptAmountField[line.unit]
-        const entry = { ...line }
-        if (Number.isFinite(entry.meters)) entry.meters = Math.round(entry.meters)
+        const entry = roundReceiptEntry(line)
         if (entry.unit !== '件') {
           entry.length = null
           entry.lengthUnit = null

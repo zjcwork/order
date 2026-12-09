@@ -18,6 +18,11 @@ const draft = {orderType:'试样单', sales:'王宁', client:'华锦纺织',
 const lots = [lot,secondLot]
 const build = (changes = {}, inventory = lots, orders = []) => buildOrderReport({...draft,...changes},inventory,orders)
 
+test('打样类型按色号保存，缺省为不打不抄，兼容旧报单',()=>{
+  const report=build({colors:[{...color,sampleType:undefined},secondColor,color]})
+  assert.deepEqual([report.sampleType,...report.otherColors.map(line=>line.sampleType)],['不打不抄','打样','不打不抄'])
+})
+
 test('报单用各颜色的米数汇总订单数量，每个批次仍按原单位锁定', () => {
   const report = build({allocations:[{lotId:'B01',quantity:5,settledAt:'虚假销账',actual:0},{lotId:'B02',quantity:90}]})
   assert.deepEqual(report.allocations,draft.allocations)

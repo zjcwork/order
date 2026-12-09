@@ -2,6 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import {act} from '../src/workflow.js'
 import {applyTrialAction,trialState} from '../src/trial-cards.js'
+import {issueProcessSteps} from '../src/trial-processes.js'
 
 const production = {role:'生产科', name:'周岚'}
 const execution = {role:'带布执行', name:'沈悦'}
@@ -11,6 +12,55 @@ const fields = {
   steps:[{name:'水洗', planned:'清水洗一次'}, {name:'水洗', planned:'复洗一次'}],
 }
 const issued = () => act(order,'issue',fields,production)
+
+test('多色订单开卡共用一套工艺，保存结构化设定而不重复生成逐色工序',()=>{
+  const colored={...order,color:'白',colorCode:'W',otherColors:[{color:'蓝',colorCode:'B'}]}
+  const parameters=[{label:'温度(±5°C)',setting:'55',finishedItem:'落布门幅',finishedSetting:'165'}]
+  const steps=issueProcessSteps([{name:'平蒸',parameters}])
+  const created=act(colored,'issue',{...fields,steps},production)
+  assert.equal(created.card.steps.length,1)
+  assert.equal(created.card.steps[0].name,'平蒸')
+  assert.equal(created.card.steps[0].colorIndex,undefined)
+  assert.deepEqual(created.card.steps[0].parameters,parameters)
+  assert.match(created.card.plannedProcess,/温度：55/)
+  assert.deepEqual(created.otherColors,colored.otherColors)
+  const retried=applyTrialAction(created,'retry',{note:'重新试验'},production)
+  assert.deepEqual(retried.card.steps[0].parameters,parameters)
+})
+
+test('逐色工艺开卡独立校验每个色号，并给执行工序保留色号和独立标识',()=>{
+  const colored={...order,color:'白',colorCode:'W',otherColors:[{color:'蓝',colorCode:'B'}]}
+  const colorPlans=[
+    {colorIndex:0,color:'白',colorCode:'W',steps:[{name:'水洗',planned:'清水洗'}]},
+    {colorIndex:1,color:'蓝',colorCode:'B',steps:[{name:'染色',planned:'温度 80℃'},{name:'水洗',planned:'皂洗'}]},
+  ]
+  const created=act(colored,'issue',{...fields,colorPlans},production)
+  assert.deepEqual(created.card.steps.map(s=>[s.colorCode,s.processName,s.name,s.planned,s.percent]),[
+    ['W','水洗','W · 水洗','清水洗',0],['B','染色','B · 染色','温度 80℃',0],['B','水洗','B · 水洗','皂洗',0],
+  ])
+  assert.equal(new Set(created.card.steps.map(s=>s.id)).size,3)
+  const started=act(created,'start',{},execution)
+  const progressed=act(started,'reportStep',{stepId:created.card.steps[1].id,percent:40,actual:'升温'},execution)
+  assert.deepEqual(progressed.card.steps.map(s=>s.percent),[0,40,0])
+  assert.throws(()=>act(colored,'issue',{...fields,colorPlans:colorPlans.slice(0,1)},production),/色号/)
+  assert.throws(()=>act(colored,'issue',{...fields,colorPlans:[colorPlans[0],{...colorPlans[1],steps:[]}]},production),/工序/)
+  assert.throws(()=>act(colored,'issue',{...fields,colorPlans:[colorPlans[1],colorPlans[0]]},production),/色号/)
+})
+
+test('逐色工艺在未完工卡重带后保留色号归属，并重置执行信息',()=>{
+  const colored={...order,color:'蓝',colorCode:'B'}
+  const created=act(colored,'issue',{...fields,colorPlans:[
+    {colorIndex:0,color:'蓝',colorCode:'B',steps:[{name:'水洗',planned:'清水洗'}]},
+  ]},production)
+  const started=act(created,'start',{},execution)
+  const progressed=act(started,'reportStep',{stepId:created.card.steps[0].id,percent:40,actual:'清洗中'},execution)
+  const retried=applyTrialAction(progressed,'retry',{note:'重新试验'},production)
+  assert.equal(retried.card.steps[0].colorCode,'B')
+  assert.equal(retried.card.steps[0].processName,'水洗')
+  assert.equal(retried.card.steps[0].percent,0)
+  assert.equal(retried.card.steps[0].actual,'')
+  assert.equal(retried.card.steps[0].by,undefined)
+})
 const running = () => act(issued(),'start',{},execution)
 function reported(o, i, percent, actual) {
   return act(o,'reportStep',{stepId:o.card.steps[i].id, percent, actual},execution)
@@ -54,7 +104,9 @@ test('只更新选中的工序，汇总整卡进度并留下经办记录',()=>{
   assert.throws(()=>reported(row,1,20,''))
   assert.throws(()=>reported(row,0,100,'  '))
   assert.throws(()=>act(row,'reportStep',{stepId:'missing',percent:20,actual:'工艺'},execution))
-  assert.throws(()=>act(row,'reportStep',{stepId:row.card.steps[0].id,percent:50,actual:'工艺'},production))
+  const updated=act(row,'reportStep',{stepId:row.card.steps[0].id,percent:50,actual:'工艺'},production)
+  assert.equal(updated.card.steps[0].by,production.name)
+  assert.equal(updated.history.at(-1).department,'生产科')
   assert.throws(()=>act(row,'progress',{percent:95,operation:'覆盖整卡'},execution))
   assert.throws(()=>act(row,'finish',{actualProcess:'试图直接完工',result:'完成'},execution))
 })

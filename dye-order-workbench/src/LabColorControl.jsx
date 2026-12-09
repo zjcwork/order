@@ -1,11 +1,14 @@
 import React,{useState} from 'react'
-import {Button,Modal,Radio,Select} from 'antd'
+import {Button,Radio,Select} from 'antd'
 import {DownOutlined} from '@ant-design/icons'
 import {samples} from './data'
 import {labPalette} from './lab-palette'
 import {labColorValues,stageOf} from './workflow'
 import TrialRequirementControl from './TrialRequirementControl'
-import CopySamplePicker from './CopySamplePicker'
+import ReferenceOrderPicker from './ReferenceOrderPicker'
+import ColorPaletteDialog from './ColorPaletteDialog'
+
+const paletteOptions=labPalette.map(({name,shade,depth})=>({value:name,name,shade,description:depth}))
 
 function PalettePicker({row,values,label,disabled,onSave}) {
   const [open,setOpen]=useState(false)
@@ -13,25 +16,18 @@ function PalettePicker({row,values,label,disabled,onSave}) {
   const oldSample=samples.find(sample=>sample.hex===values.shade)?.name
   const name=values.paletteName || (values.shade===line.shade?line.color:oldSample || '自定义颜色')
   const context=[order.mark,line.colorCode].filter(Boolean).join(' · ')
-  async function choose(card) {
+  async function choose(value) {
     if(disabled) return
-    if(await onSave(order,index,'paletteName',card.name)) setOpen(false)
+    if(await onSave(order,index,'paletteName',value)) setOpen(false)
   }
   return <>
     <Button className="lab-palette-trigger" size="small" aria-label={label} aria-haspopup="dialog" aria-expanded={open}
       disabled={disabled} onClick={()=>setOpen(true)}>
-      <span className="lab-color-chip" style={{backgroundColor:values.shade}} aria-hidden="true"/>
-      <span className="lab-palette-name">{name || '选择颜色'}</span><DownOutlined/>
+      <span className="color-palette-chip" style={{backgroundColor:values.shade}} aria-hidden="true"/>
+      <span className="color-palette-name">{name || '选择颜色'}</span><DownOutlined/>
     </Button>
-    {open && <Modal open centered width={820} footer={null} title={context?'选择颜色 · '+context:'选择颜色'}
-      onCancel={()=>setOpen(false)} className="lab-palette-modal">
-      <div className="lab-palette-grid">{labPalette.map(card=>
-        <button type="button" key={card.name} className="lab-palette-card" disabled={disabled}
-          aria-pressed={name===card.name} onClick={()=>choose(card)}>
-          <span className="lab-color-chip" style={{backgroundColor:card.shade}} aria-hidden="true"/>
-          <span><strong>{card.name}</strong><small>{card.depth}</small></span>
-        </button>)}</div>
-    </Modal>}
+    {open && <ColorPaletteDialog title={context?'选择颜色 · '+context:'选择颜色'} options={paletteOptions}
+      value={name} disabled={disabled} onChoose={choose} onClose={()=>setOpen(false)}/>}
   </>
 }
 
@@ -53,17 +49,17 @@ function CopySampleFields({row,values,orders,disabled,onSave}) {
     <Button type="link" size="small" className="copy-sample-trigger" disabled={disabled} aria-label={prefix+'选择抄样参照'}
       aria-haspopup="dialog" title={[source?.id,source?.mark,source?.fabric,values.copyColorCode].filter(Boolean).join(' · ')}
       onClick={()=>setSelection({order,copyOrderId:values.copyOrderId,copyColorCode:values.copyColorCode})}>{result}</Button>
-    {selection && <CopySamplePicker order={order} orders={orders} values={values} disabled={disabled}
-      onChoose={saveReference} onClose={()=>{if(!disabled)setSelection(null)}}/>}
+    {selection && <ReferenceOrderPicker orderId={order.id} orders={orders} disabled={disabled}
+      selectedOrderId={selection.copyOrderId} selectedColorCode={selection.copyColorCode}
+      onChoose={row=>saveReference(row.order.id,row.colorCode)} onClose={()=>{if(!disabled)setSelection(null)}}/>}
   </div>
 }
 
-export default function LabColorControl({field,row,orders,role,busy,onSave}) {
+export default function LabColorControl({field,row,orders,busy,onSave}) {
   const {order,line,index}=row
   const values=labColorValues(order,line,index)
   const value=values[field.key]
-  const hint=order.status!=='已确认'?'订单确认后可审色':stageOf(order)!=='lab'?'颜色已审核':
-    role!=='化验室'?'切换至化验室后可填写':undefined
+  const hint=order.status!=='已确认'?'订单确认后可审色':stageOf(order)!=='lab'?'颜色已审核':undefined
   const disabled=Boolean(hint) || busy
   const label=(line.colorCode || '第 '+(index+1)+' 色')+' · '+field.title
   function change(next) {

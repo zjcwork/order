@@ -1,6 +1,8 @@
-import { colorFields, colorOrderFields, orderColors, trialRequirementField, trialMetersField, validTrialMeters, requireTrialMeters } from './confirmation.js'
+import { sampleTypeChoices, normalizeSampleType, colorOrderFields, orderColors, trialRequirementField, trialMetersField, validTrialMeters, requireTrialMeters } from './confirmation.js'
 import { labDepths, labPalette } from './lab-palette.js'
 import { currentInspection } from './trial-cycle.js'
+import { owningOrder } from './trial-card-context.js'
+import { canHandle } from './staff.js'
 import dayjs from 'dayjs'
 
 export const stages = {
@@ -14,8 +16,8 @@ export const stages = {
 
 export function stageOf(order) {
   if (order.status !== '已确认') return null
-  if (order.lab?.decision !== '通过') return 'lab'
-  if (!order.card) return 'issue'
+  if (order.lab?.decision !== '通过' && owningOrder(order)===order) return 'lab'
+  if (!order.card) return order.review?.method==='直接审核' ? 'approved' : 'issue'
   if (order.review) return 'approved'
   if (order.card.finishedAt) return 'review'
   return order.card.startedAt ? 'running' : 'queued'
@@ -30,6 +32,7 @@ const actions = {
   labPass: ['lab', '颜色与染料审核通过'],
   labReturn: ['lab', '审色退回补充'],
   issue: ['issue', '开立带布卡'],
+  issueTrial: [Object.keys(stages), '开立带布卡', '生产科'],
   start: ['queued', '开始带布'],
   progress: ['running', '更新带布进度'],
   reportStep: ['running', '登记工序执行记录'],
@@ -37,6 +40,7 @@ const actions = {
   finish: ['running', '登记带布完工'],
   rework: ['review', '工艺审核退回原卡复做'],
   approve: ['review', '订单工艺审核通过'],
+  approveDirect: ['issue', '订单工艺审核通过，转待排产'],
 }
 
 export const dyeOptions=['活性染料','分散染料','分散＋活性染料','酸性染料','直接染料','还原染料','硫化染料']
@@ -44,7 +48,7 @@ export const labFields=[
   {key:'shade',title:'颜色',width:130},
   {key:'depth',title:'深浅',width:100,options:labDepths},
   {key:'dye',title:'染料',width:146,options:dyeOptions},
-  {key:'sampleType',title:'打样类型',width:108,options:colorFields.find(field=>field.key==='sampleType').choices},
+  {key:'sampleType',title:'打样类型',width:108,options:sampleTypeChoices},
   {key:trialRequirementField.key,title:trialRequirementField.label,width:123,options:trialRequirementField.choices,control:'radio'},
   {key:'meterSample',title:'米样',width:164,options:['半米样','5米样'],control:'radio'},
 ]
@@ -55,11 +59,17 @@ export function labColorValues(order,line,index) {
   const match=record && record.colorCode===line.colorCode && record.color===line.color ? record : {}
   const legacyDye=passed && !order.lab.colors && index===0 ? order.lab.dye : undefined
   const values={colorCode:line.colorCode,shade:line.shade,depth:line.depth,
-    dye:legacyDye || line.requestedDye,sampleType:line.sampleType,...(line.needsTrial && {needsTrial:line.needsTrial}),
+    dye:legacyDye || line.requestedDye,...(line.needsTrial && {needsTrial:line.needsTrial}),
     ...(line.needsTrial==='是' && line.trialMeters!=null && {trialMeters:line.trialMeters}),
-    ...match,color:match.paletteName || line.color}
+    ...match,color:match.paletteName || line.color,
+    sampleType:normalizeSampleType(match.sampleType,normalizeSampleType(line.sampleType))}
   if(values.needsTrial!=='是') delete values.trialMeters
   return values
+}
+
+export function canReviewWithoutTrial(order) {
+  return stageOf(order)==='issue' && !order.trialNotice && !order.review &&
+    orderColors(order).every((line,index)=>labColorValues(order,line,index).needsTrial==='否')
 }
 
 export function copySampleCodes(order) {
@@ -87,13 +97,16 @@ function stepReport(percent, actual, minimum = 0) {
   return {percent, actual: text}
 }
 
-function makeSteps(plan, importing, by, time) {
+export function makeSteps(plan, importing, by, time) {
   if (!Array.isArray(plan) || !plan.length) throw new Error('请至少填写一道工序')
   return plan.map((row, i) => {
     const name = required(row?.name, '第 ' + (i + 1) + ' 道工序名称')
     const planned = required(row.planned, name + '的拟用工艺')
     const report = importing ? stepReport(row.percent ?? 0, row.actual) : {percent: 0, actual: ''}
+    const parameters=Array.isArray(row.parameters) ? row.parameters.map(item=>Object.fromEntries(
+      ['label','setting','finishedItem','finishedSetting'].map(key=>[key,String(item?.[key] || '').trim()]))) : undefined
     return {id: 'step-' + (i + 1), name, planned, ...report,
+      ...(parameters ? {parameters} : {}),
       ...(report.percent || report.actual ? {by, time} : {})}
   })
 }
@@ -104,6 +117,10 @@ export function processText(steps, field) {
 
 export function stepsComplete(steps) {
   return Boolean(steps?.length && steps.every(step => step.percent === 100 && step.actual?.trim()))
+}
+
+export function resetSteps(steps) {
+  return steps.map(({actual,percent,by,time,...plan})=>({...plan,percent:0,actual:''}))
 }
 
 function rollup(steps) {
@@ -125,7 +142,7 @@ export function act(order, action, fields, actor, time = new Date().toISOString(
   const [allowed, title, overrideRole] = actions[action] || []
   if (!stage || !(Array.isArray(allowed) ? allowed.includes(stage) : allowed === stage)) throw new Error('当前环节无法办理此操作，请查看最新订单进度。')
   const department = overrideRole || stages[stage].role
-  if (department !== actor.role) throw new Error('此操作由' + department + '办理')
+  if (!canHandle(actor,department)) throw new Error('当前岗位无法办理，请联系' + department)
   const by = required(actor.name, '经办人')
   const note = fields.note?.trim() || ''
   const event = { time, by, department: actor.role, action: title, note }
@@ -217,24 +234,49 @@ export function act(order, action, fields, actor, time = new Date().toISOString(
       next.lab = { decision: '退回', note, time, by }
       next.status = '待补充'
       break
-    case 'issue': {
-      if (card) throw new Error('此订单已有带布卡')
+    case 'issue':
+    case 'issueTrial': {
+      if (action==='issue' && card) throw new Error('此订单已有带布卡')
       const due = required(fields.due, '计划完成日期')
       if (!dayjs(due).isValid() || dayjs(due).format('YYYY-MM-DD') !== due) throw new Error('计划完成日期无效')
-      const steps = fields.steps === undefined ? null : makeSteps(fields.steps, false, by, time)
+      let steps = fields.colorPlans===undefined && fields.steps!==undefined ? makeSteps(fields.steps, false, by, time) : null
+      if (fields.colorPlans !== undefined) {
+        const colors=orderColors(order)
+        if (!Array.isArray(fields.colorPlans) || fields.colorPlans.length!==colors.length)
+          throw new Error('请为每个色号分别选择工艺')
+        steps=colors.flatMap((line,index)=>{
+          const plan=fields.colorPlans[index]
+          if (plan?.colorIndex!==index || plan.colorCode!==(line.colorCode || '') || plan.color!==(line.color || ''))
+            throw new Error('色号资料已变化，请重新选择工艺')
+          return makeSteps(plan.steps,false,by,time).map(step=>({...step,processName:step.name,
+            name:(line.colorCode || '第 '+(index+1)+' 色')+' · '+step.name,
+            colorIndex:index,colorCode:line.colorCode || '',color:line.color || ''}))
+        }).map((step,index)=>({...step,id:'step-'+(index+1)}))
+      }
       if(Array.isArray(fields.scheduledVats)) {
         const lines=orderColors(order).map((line,i)=>Object.hasOwn(fields.scheduledVats,i)
           ? {...line,scheduledVatNo:fields.scheduledVats[i]?.trim() || null} : line)
         Object.assign(next,colorOrderFields(lines))
       }
-      next.card = {
-        id: 'DB-' + order.id.replace(/^DY-/, ''), orderId: order.id, time, by,
+      let id = 'DB-' + order.id.replace(/^DY-/, '')
+      if (action==='issueTrial') {
+        const prefix='T'+dayjs(time).format('YYMMDD')
+        const issued=new Set([...orders,order].flatMap(row=>[row.card?.id,...(row.additionalTrials || []).map(entry=>entry.card.id)]))
+        let sequence=1
+        while (issued.has(prefix+String(sequence).padStart(3,'0'))) sequence++
+        id=prefix+String(sequence).padStart(3,'0')
+      }
+      const issuedCard = {
+        id, orderId: order.id, time, by,
         owner: required(fields.owner, '带布负责人'), due,
         plannedProcess: steps ? processText(steps, 'planned') : required(fields.plannedProcess, '拟用工艺'),
         ...((fields.requiresAcceptance || order.trialNotice || order.lab?.colors?.some(line=>line.needsTrial==='是')) && {requiresAcceptance:true}),
         ...(steps ? {steps} : {}), percent: 0, operation: '待开始',
       }
-      event.cardId = next.card.id
+      if (action==='issueTrial' && (card || order.review)) {
+        next.additionalTrials=[...(order.additionalTrials || []),{card:issuedCard}]
+      } else next.card=issuedCard
+      event.cardId=id
       break
     }
     case 'detailPlan': {
@@ -283,7 +325,7 @@ export function act(order, action, fields, actor, time = new Date().toISOString(
       Object.assign(event, { actualProcess: card.actualProcess, result: card.result })
       if (card.steps) event.steps = card.steps.map(step => ({...step}))
       next.card = { ...card,
-        ...(card.steps ? {steps: card.steps.map(({id, name, planned}) => ({id, name, planned, percent: 0, actual: ''}))} : {}),
+        ...(card.steps ? {steps: resetSteps(card.steps)} : {}),
         percent: 0, operation: '待复做', finishedAt: null, actualProcess: '', result: '', reworkNote: note }
       const inspection = currentInspection(order)
       if (inspection && !inspection.confirmation) {
@@ -292,11 +334,24 @@ export function act(order, action, fields, actor, time = new Date().toISOString(
       }
       break
     }
-    case 'approve':
-      next.review = { cardId: card.id, process: card.steps ? actualRoute(card) : required(card.actualProcess, '完工卡上的实际工艺'),
-        ...(card.steps ? {steps: card.steps.map(step => ({...step}))} : {}), time, by, note }
-      event.actualProcess = next.review.process
+    case 'approve': {
+      const record=currentInspection(order)
+      const confirmedSteps=record?.confirmation==='通过' && record.confirmedSteps
+      const steps=confirmedSteps || card.steps
+      const process=confirmedSteps ? processText(confirmedSteps,'planned') :
+        card.steps ? actualRoute(card) : required(card.actualProcess,'完工卡上的实际工艺')
+      next.review={cardId:card.id,process,...(steps && {steps:structuredClone(steps)}),time,by,note}
+      if (confirmedSteps) event.plannedProcess=process
+      else event.actualProcess=process
       break
+    }
+    case 'approveDirect': {
+      if (!canReviewWithoutTrial(order)) throw new Error('请先确认订单的所有色号均无需带布')
+      const steps=makeSteps(fields.steps,false,by,time)
+      next.review={method:'直接审核',process:processText(steps,'planned'),steps,time,by,note}
+      event.plannedProcess=next.review.process
+      break
+    }
   }
   return next
 }
@@ -309,6 +364,6 @@ export function eventDetail(event) {
   return [
     event.cardId, event.dye, event.operation,
     Number.isInteger(event.percent) ? event.percent + '%' : '',
-    event.actualProcess, event.result, event.note,
+    event.actualProcess || event.plannedProcess, event.result, event.note,
   ].filter(Boolean).join(' · ')
 }

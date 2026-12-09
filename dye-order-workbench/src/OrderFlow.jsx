@@ -1,19 +1,14 @@
 import { orderColors } from './confirmation'
 import React, { useState } from 'react'
 import { Alert, AutoComplete, Button, DatePicker, Form, Input, InputNumber, Modal, Progress, Segmented, Steps, Tag } from 'antd'
-import { AuditOutlined, CheckCircleOutlined, ExperimentOutlined, FileTextOutlined, SwapOutlined } from '@ant-design/icons'
+import { AuditOutlined, CheckCircleOutlined, ExperimentOutlined, FileTextOutlined } from '@ant-design/icons'
 import dayjs from 'dayjs'
 import { dyeOptions, labColorValues, stages, stageOf, overdue, stepsComplete } from './workflow'
 import {trialState} from './trial-cards'
 import { Swatch } from './Graphics'
 import { StepComparison, StepPlanFields } from './CardSteps'
 
-export const staff = {
-  '业务跟单员': '林晓',
-  '化验室': '陈宁',
-  '生产科': '周岚',
-  '带布执行': '沈悦',
-}
+import {staff} from './staff.js'
 
 const required = (label) => [{ required: true, message: '请填写' + label }]
 const format = value => dayjs(value).format('MM-DD HH:mm')
@@ -37,7 +32,7 @@ export function CardProgress({ card }) {
   </div>
 }
 
-function CardDetail({ order, stage, role, onRole, onAct, busy }) {
+function CardDetail({ order, stage, onAct, busy }) {
   const card = order.card
   return <section className="flow-record">
     <div className="flow-record-title"><h3><FileTextOutlined/> 带布卡</h3><b>{card.id}</b></div>
@@ -52,7 +47,7 @@ function CardDetail({ order, stage, role, onRole, onAct, busy }) {
         <Fact label="完工时间">{format(card.finishedAt)}</Fact>
       </>}
     </dl>
-    <StepComparison card={card} review={order.review} stage={stage} role={role} onRole={onRole} onAct={onAct} busy={busy}/>
+    <StepComparison card={card} review={order.review} stage={stage} onAct={onAct} busy={busy}/>
   </section>
 }
 
@@ -123,7 +118,7 @@ function ActionForm({ order, stage, onAct, busy }) {
   </>
 }
 
-export default function OrderFlow({ order, role, onRole, onAct, onTrialQueue, busy }) {
+export default function OrderFlow({ order, onAct, onTrialQueue, busy }) {
   const stage = stageOf(order)
   const current = stages[stage]
   const lab = order.lab
@@ -145,18 +140,16 @@ export default function OrderFlow({ order, role, onRole, onAct, onTrialQueue, bu
       </dl>}
       {lab?.decision === '退回' && <Alert type="warning" message={'上次审色退回 · ' + lab.note}/>}
     </section>
-    {order.card && <CardDetail order={order} stage={stage} role={role} onRole={onRole} onAct={onAct} busy={busy}/>}
+    {order.card && <CardDetail order={order} stage={stage} onAct={onAct} busy={busy}/>}
     {(quality==='inspect' || quality==='confirm') && <Alert type="info" showIcon
       message={quality==='inspect'?'带布已完工，等待验收。':'带布已验收，等待生产科确认。'}
       action={<Button size="small" onClick={()=>onTrialQueue(order)}>前往带布卡</Button>}/>}
     {stage === 'approved' ? <section className="flow-record approved-record">
       <div className="flow-record-title"><h3><CheckCircleOutlined/> 工艺审核通过</h3></div>
-      <dl className="flow-facts">{!order.review.steps && <Fact label="核定工艺" wide>{order.review.process}</Fact>}<Fact label="依据带布卡">{order.review.cardId}</Fact><Fact label="生产科审核">{order.review.by} · {format(order.review.time)}</Fact>{order.review.note && <Fact label="审核意见" wide>{order.review.note}</Fact>}</dl>
+      <dl className="flow-facts">{(!order.review.steps || !order.card) && <Fact label="核定工艺" wide>{order.review.process}</Fact>}{order.review.cardId && <Fact label="依据带布卡">{order.review.cardId}</Fact>}<Fact label="生产科审核">{order.review.by} · {format(order.review.time)}</Fact>{order.review.note && <Fact label="审核意见" wide>{order.review.note}</Fact>}</dl>
     </section> : <section className="flow-record action-record">
       <div className="flow-record-title"><h3><AuditOutlined/> {titles[stage]}</h3><span>{current.role}</span></div>
-      {role === current.role
-        ? <ActionForm key={stage} order={order} stage={stage} busy={busy} onAct={onAct}/>
-        : <div className="role-prompt"><span>当前演示岗位为{role}</span><Button icon={<SwapOutlined/>} onClick={() => onRole(current.role)}>切换至{current.role}办理</Button></div>}
+      <ActionForm key={stage} order={order} stage={stage} busy={busy} onAct={onAct}/>
     </section>}
   </div>
 }

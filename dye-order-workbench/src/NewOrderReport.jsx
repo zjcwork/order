@@ -22,7 +22,7 @@ function RangeField({label,prefix,unitKey,units,draft,update}) {
   </Form.Item>
 }
 
-export default function NewOrderReport({initialLot,lots,orders,customers,salesNames,defaultSales,role,onRole,busy,onClose,onSubmit}) {
+export default function NewOrderReport({initialLot,lots,orders,customers,salesNames,defaultSales,busy,onClose,onSubmit}) {
   const [draft,setDraft]=useState(()=>({
     orderType:'正常订单',client:initialLot?.client,sales:initialLot?.sales||defaultSales,
     allocations:initialLot?[{lotId:initialLot.id}]:[],finishedWidthUnit:'cm',finishedWeightUnit:'g/m²',colors:[],requirements:[],
@@ -31,7 +31,6 @@ export default function NewOrderReport({initialLot,lots,orders,customers,salesNa
   const [tab,setTab]=useState('colors')
   const [preview,setPreview]=useState(null)
   const [error,setError]=useState('')
-  const canReport=role==='业务跟单员'
   const clientOptions=distinct([...lots.filter(lot=>lot.storedAt).map(lot=>lot.client),...customers])
   const salesOptions=distinct([defaultSales,...salesNames,...lots.map(lot=>lot.sales)])
   const rows=draft.allocations.map(line=>({...lots.find(lot=>lot.id===line.lotId),id:line.lotId,quantity:line.quantity}))
@@ -60,13 +59,12 @@ export default function NewOrderReport({initialLot,lots,orders,customers,salesNa
   const footer=<div className="report-actions">
     {error && <span className="report-error" role="alert">{error}</span>}
     {preview?<><Button disabled={busy} onClick={()=>setPreview(null)}>返回编辑</Button><Button type="primary" loading={busy} icon={<CheckOutlined/>} onClick={submit}>提交报单</Button></>
-      :<><Button disabled={busy} onClick={onClose}>取消</Button>{canReport?<Button type="primary" icon={<EyeOutlined/>} onClick={previewReport}>预览并提交</Button>
-        :<Button type="primary" onClick={()=>onRole('业务跟单员')}>切换至跟单员办理</Button>}</>}
+      :<><Button disabled={busy} onClick={onClose}>取消</Button><Button type="primary" disabled={busy} icon={<EyeOutlined/>} onClick={previewReport}>预览并提交</Button></>}
   </div>
   return <Modal open centered title={preview?'报单预览':'新建订单'} className="new-report-modal"
     width="min(1480px, calc(100vw - 24px))" footer={footer} maskClosable={false} closable={!busy} keyboard={!busy}
     onCancel={()=>{if(!busy)onClose()}}>
-    {preview?<ReportSummary report={preview}/>:<Form component="div" layout="vertical" disabled={!canReport||busy} className="new-report-form">
+    {preview?<ReportSummary report={preview}/>:<Form component="div" layout="vertical" disabled={busy} className="new-report-form">
       <section className="report-section"><h3>报色信息</h3>
         <div className="report-header-fields">
           <Form.Item label="订单类型" required><Radio.Group aria-label="订单类型" value={draft.orderType} options={orderTypes} onChange={e=>update('orderType',e.target.value)}/></Form.Item>
@@ -75,7 +73,7 @@ export default function NewOrderReport({initialLot,lots,orders,customers,salesNa
         </div>
       </section>
       <section className="report-section"><header><h3>坯布信息</h3>
-        <Button size="small" disabled={!draft.client||!canReport} icon={<InboxOutlined/>} onClick={()=>setPicking(true)}>{rows.length?'更换订字 / 坯布':'指定坯布库存'}</Button></header>
+        <Button size="small" disabled={!draft.client||busy} icon={<InboxOutlined/>} onClick={()=>setPicking(true)}>{rows.length?'更换订字 / 坯布':'指定坯布库存'}</Button></header>
         <ReportLotTable rows={rows} onRemove={id=>update('allocations',draft.allocations.filter(line=>line.lotId!==id))}
           emptyText={draft.client?'请选择坯布批次并指定用量':'选择客户后可指定坯布库存'}/>
       </section>
@@ -94,7 +92,7 @@ export default function NewOrderReport({initialLot,lots,orders,customers,salesNa
         {key:'processing',label:'加工信息',children:<ReportProcessing value={draft.requirements} onChange={value=>update('requirements',value)}/>},
       ]}/></section>
     </Form>}
-    {picking && canReport && <ReportLotPicker client={draft.client} lots={lots} orders={orders} allocations={draft.allocations}
+    {picking && <ReportLotPicker client={draft.client} lots={lots} orders={orders} allocations={draft.allocations}
       onCancel={()=>setPicking(false)} onApply={allocations=>{update('allocations',allocations);setPicking(false)}}/>}
   </Modal>
 }

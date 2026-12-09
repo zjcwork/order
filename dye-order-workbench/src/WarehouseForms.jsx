@@ -21,22 +21,26 @@ function Measure({name,label,suffix,needed=false,min=0.0001}) {
 function FabricMeasure({name,label,units}) {
   const id='specimen-'+name
   const isWeight=name==='weight'
-  return <Form.Item label={label} htmlFor={id}>
+  const min=isWeight?1:0.0001
+  return <Form.Item label={label} htmlFor={id} required>
     <Space.Compact block>
-      <Form.Item name={name} noStyle><InputNumber id={id} aria-label={label} min={isWeight?1:0.0001} max={999999999} precision={isWeight?0:4} placeholder="填写实测值"/></Form.Item>
+      <Form.Item name={name} noStyle rules={[
+        ...required(label),
+        {type:'number',min,max:999999999,message:label+'须大于零，且不超过999999999'},
+      ]}><InputNumber id={id} aria-label={label} min={min} max={999999999} precision={isWeight?0:4} placeholder="填写实测值"/></Form.Item>
       <Form.Item name={name+'Unit'} noStyle><Select aria-label={label+'单位'} options={options(units)}/></Form.Item>
     </Space.Compact>
   </Form.Item>
 }
 
 function FabricName({choices,label}) {
-  return <Form.Item name="fabric" label={label}><InboundSelect choices={choices} allowNew placeholder="选择或输入品名"/></Form.Item>
+  return <Form.Item name="fabric" label={label} rules={[{required:true,whitespace:true,message:'请选择或输入'+label}]}><InboundSelect choices={choices} allowNew placeholder="选择或输入品名"/></Form.Item>
 }
 
 const fiberOptions = options(['棉','涤纶','锦纶','氨纶','粘胶','莱赛尔','莫代尔','腈纶','丙纶','亚麻','羊毛','桑蚕丝'])
 
-export function FiberField({name,label,formatValue=value=>value}) {
-  return <Form.Item name={name} label={label}
+export function FiberField({name,label,formatValue=value=>value,extra}) {
+  return <Form.Item name={name} label={label} extra={extra}
     getValueProps={text=>({value:formatValue(text) ? formatValue(text).split('、').map(fiber=>fiber.trim()).filter(Boolean) : []})}
     getValueFromEvent={fibers=>fibers.join('、')}>
     <Select mode="tags" allowClear placeholder="选择成分" options={fiberOptions} tokenSeparators={['、']}/>
@@ -107,7 +111,7 @@ export function SupplementFields({customers,fabrics}) {
         </Form.Item></div>
         <TextField name="mark" label="订字"/><TextField name="location" label="库位"/>
       </div></section>
-      <p className={'specimen-status'+(ready?' is-ready':'')} role="status">{ready?'客户、品名、门幅和克重已齐，可保存后办理入库。':'客户、品名、门幅和克重填齐后可入库，其他资料可分次保存。'}</p>
+      <p className={'specimen-status'+(ready?' is-ready':'')} role="status">{ready?'客户、品名、门幅和克重已齐，可保存后办理入库。':'请填写必填的客户、品名、门幅和克重，资料齐全后可入库。'}</p>
     </div>
   </div>
 }

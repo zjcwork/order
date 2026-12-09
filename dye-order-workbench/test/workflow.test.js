@@ -1,6 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { confirmationFields } from '../src/data.js'
+import { confirmationFields, confirmOrder, saveIntake } from '../src/data.js'
+import { updateColorPlan } from '../src/color-plan.js'
+import { amendConfirmedOrder } from '../src/order-amendment.js'
+import { workbenchActor } from '../src/staff.js'
 
 const order = { id: 'DY-100', status: '已确认', color:'深海蓝', colorCode:'C-10', process:'建议工艺', original:{color:'深海蓝'}, history:[] }
 const lab = {role:'化验室', name:'周青'}
@@ -66,9 +69,10 @@ test('化验室逐色暂存审核字段，提交后保留米样和核定颜色�
   const original={...order,otherColors:[{color:'豆沙粉',colorCode:'C-20',depth:'浅色',sampleType:'打样'}]}
   const input=(key,value)=>({index:1,key,value})
   for(const blocked of [()=>act({...original,status:'待确认'},'labEdit',input('depth','中色'),lab),
-    ()=>act(original,'labEdit',input('dye','活性染料'),prod),()=>act(original,'labEdit',input('meterSample','2米样'),lab)]) assert.throws(blocked)
+    ()=>act(original,'labEdit',input('dye','活性染料'),operator),()=>act(original,'labEdit',input('meterSample','2米样'),lab)]) assert.throws(blocked)
+  for (const invalid of ['', '大货', '复样']) assert.throws(()=>act(original,'labEdit',input('sampleType',invalid),lab),/打样类型/)
   let draft=original
-  for(const [key,value] of Object.entries({shade:'#aa3344',depth:'深色',dye:'分散染料',sampleType:'复样',meterSample:'5米样'})) {
+  for(const [key,value] of Object.entries({shade:'#aa3344',depth:'深色',dye:'分散染料',sampleType:'不打不抄',meterSample:'5米样'})) {
     draft=act(draft,'labEdit',input(key,value),lab)
   }
   assert.equal(stageOf(draft),'lab')
@@ -76,7 +80,7 @@ test('化验室逐色暂存审核字段，提交后保留米样和核定颜色�
   assert.ok(!labColorValues(draft,draft,0).meterSample)
   assert.equal(draft.otherColors[0].depth,'浅色')
   const passed=act(draft,'labPass',{dyes:['活性染料','分散染料']},lab)
-  assert.deepEqual(passed.lab.colors[1],{color:'豆沙粉',colorCode:'C-20',shade:'#aa3344',depth:'深色',dye:'分散染料',sampleType:'复样',meterSample:'5米样'})
+  assert.deepEqual(passed.lab.colors[1],{color:'豆沙粉',colorCode:'C-20',shade:'#aa3344',depth:'深色',dye:'分散染料',sampleType:'不打不抄',meterSample:'5米样'})
   assert.equal(passed.otherColors[0].shade,'#aa3344')
   assert.deepEqual(passed.original,original.original)
   assert.equal(passed.labDraft,undefined)
@@ -129,7 +133,23 @@ test('既有已确认订单进入化验室队列，未确认订单不能开卡�
   assert.throws(()=>act(order,'issue',plan,prod))
   assert.throws(()=>act({...order,status:'待确认'},'labPass',labInfo,lab))
   assert.throws(()=>act(order,'labPass',{dye:' '},lab))
-  assert.throws(()=>act(order,'labPass',labInfo,prod))
+  assert.throws(()=>act(order,'labPass',labInfo,operator))
+})
+test('工作台生产科账号可从录单、审色办理至带布完工和审核，按实际经办人留痕',async()=>{
+  const {act,stageOf}=await load()
+  const actor=workbenchActor
+  const draft=saveIntake(null,{client:'华锦',fabric:'棉布',color:'蓝',colorCode:'A'},'待确认',actor,[])
+  const planned=updateColorPlan(draft,0,'vats',2,actor)
+  const confirmed=confirmOrder(planned,actor)
+  const amended=amendConfirmedOrder(confirmed,{finish:'预缩'},'客户补充要求',actor)
+  const reviewed=act(act(amended,'labEdit',{index:0,key:'dye',value:labInfo.dye},actor),'labPass',labInfo,actor)
+  const issued=act(reviewed,'issue',plan,actor)
+  const running=act(issued,'start',{},actor)
+  const approved=act(act(running,'finish',done,actor),'approve',{},actor)
+  assert.equal(stageOf(approved),'approved')
+  assert.ok(approved.history.every(event=>event.department==='生产科' && event.by===actor.name))
+  assert.equal(approved.lab.by,actor.name)
+  assert.equal(approved.review.by,actor.name)
 })
 test('一单一张卡，重复开卡或跨岗开卡失败',async()=>{
   const {act,checked,issued} = await stages()
@@ -167,6 +187,32 @@ test('未完成与异单带布卡不能审工艺，审核工艺取自本单完�
   assert.equal(result.review.by,prod.name)
   assert.equal(result.history.at(-1).department,'生产科')
   assert.throws(()=>act(result,'approve',{},prod))
+})
+test('无需带布的订单可在工艺审核后进入待排产并保留工序',async()=>{
+  const {act,stageOf}=await load()
+  const {applyTrialAction,trialState}=await import('../src/trial-cards.js')
+  const {buildOrderTracking,pendingProcessReview}=await import('../src/order-management.js')
+  const {orderProcessHistory}=await import('../src/order-process-history.js')
+  const {productionProgress}=await import('../src/order-production-progress.js')
+  const checked=act({...order,needsTrial:'否'},'labPass',labInfo,lab)
+  const fields={steps:[{name:'定型',planned:'温度：150℃',parameters:[{label:'温度',setting:'150℃'}]}]}
+  const save=(row=checked,values=fields,actor=prod)=>applyTrialAction(row,'approveDirect',values,actor)
+  const result=save()
+  assert.equal(result.card,undefined)
+  assert.equal(result.review.steps[0].parameters[0].setting,'150℃')
+  assert.equal(stageOf(result),'approved')
+  assert.equal(trialState(result),null)
+  assert.equal(pendingProcessReview(result),null)
+  const [tracking]=buildOrderTracking([result],new Map())
+  assert.deepEqual(tracking.tracking.production,{running:0,completed:0,notStarted:0})
+  assert.equal(tracking.tracking.trial.label,'无需带布')
+  assert.equal(productionProgress(tracking).groups[0].cards.find(card=>card.type==='量产').label,'待排产')
+  assert.deepEqual(orderProcessHistory(tracking,[tracking])[0].recipe.details,result.review.steps)
+  assert.throws(()=>save(result))
+  assert.throws(()=>save(checked,{steps:[]}))
+  assert.throws(()=>save(checked,fields,lab))
+  assert.throws(()=>save({...checked,trialNotice:{quantity:2}}))
+  assert.throws(()=>save({...checked,otherColors:[{color:'米白',colorCode:'W'}]}))
 })
 test('退回带布复核沿用原卡，原完工工艺可追溯，重新完工后才可复审',async()=>{
   const {act,completed}=await stages()

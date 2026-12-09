@@ -1,11 +1,12 @@
 import {colorFields,colorIssues,orderColors,plannedOrderColors,trialRequirementField,trialMetersField,validTrialMeters} from './confirmation.js'
 import {dependentVatFields} from './vat-planning.js'
 import {getFields} from './data.js'
+import {canHandle} from './staff.js'
 
 export const planningFields=[...colorFields.filter(field=>['vats','rolls','vatType','vatWeight'].includes(field.key)),trialRequirementField,trialMetersField]
 
 export function updateColorPlan(order,index,key,value,actor,reason='') {
-  if(actor?.role!=='业务跟单员') throw new Error('请切换至业务跟单员编辑预排资料')
+  if(!canHandle(actor,'业务跟单员')) throw new Error('仅生产科或业务跟单员可编辑预排资料')
   if(!actor.name?.trim()) throw new Error('请填写经办人')
   const field=planningFields.find(item=>item.key===key)
   const line=orderColors(order)[index]

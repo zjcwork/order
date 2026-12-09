@@ -9,8 +9,9 @@ import InboundSelect from './InboundSelect'
 
 const blankFilters = { term: '', client: undefined, sales: undefined, status: undefined, dates: null }
 const statusOf = lot => readyToStore(lot) ? '可入库' : '待确认'
+const requiredTitle = title => <span><span className="wh-required-mark" aria-hidden="true">*</span>{title}</span>
 
-export default function InboundBoard({ lots, customers, fabrics, busy, onSupplement, onFabric, onEdit, onStore, onDetail, onReceive, onNewReceipt }) {
+export default function InboundBoard({ lots, customers, fabrics, busy, onFabric, onEdit, onStore, onDetail, onReceive, onNewReceipt }) {
   const [inputs, setInputs] = useState(blankFilters)
   const [filter, setFilter] = useState(blankFilters)
   const [page, setPage] = useState(1)
@@ -18,6 +19,7 @@ export default function InboundBoard({ lots, customers, fabrics, busy, onSupplem
   const [editing, setEditing] = useState(null)
   const [activeField, setActiveField] = useState(null)
   const [draft, setDraft] = useState({})
+  const [error, setError] = useState('')
   const pending = lots.filter(lot => !lot.storedAt && lot.receiptStatus !== 'pending')
   const term = filter.term.trim().toLowerCase()
   const rows = pending.filter(lot => {
@@ -33,14 +35,26 @@ export default function InboundBoard({ lots, customers, fabrics, busy, onSupplem
   function input(key, value) { setInputs(current => ({...current, [key]: value})) }
   function apply(values) { setFilter(values); setInputs(values); setPage(1) }
   function begin(lot, field = null) {
+    setError('')
     setEditing(lot)
     setActiveField(field)
     const keys = field ? [field] : ['client','mark','fabric','width','weight','spec']
     setDraft(Object.fromEntries(keys.map(key => [key,lot[key]])))
   }
-  function change(key, value) { setDraft(current => ({...current, [key]:value})) }
+  function change(key, value) { setError(''); setDraft(current => ({...current, [key]:value})) }
   async function save() {
-    if (await onEdit(editing,draft)) setEditing(null)
+    if (!editing || busy) return
+    const fields = {...draft}
+    if (activeField==='width' || activeField==='weight') {
+      const label=activeField==='width'?'门幅':'克重'
+      const value=draft[activeField]
+      if (!Number.isFinite(value) || value<=0 || value>999999999) {
+        setError('请填写大于零且不超过999999999的'+label)
+        return
+      }
+      fields[activeField+'Unit']=editing[activeField+'Unit'] || (activeField==='width'?'cm':'g/m²')
+    }
+    if (await onEdit(editing,fields)) setEditing(null)
   }
   function editable(title,key,width) {
     const quickMark = key === 'mark'
@@ -65,10 +79,23 @@ export default function InboundBoard({ lots, customers, fabrics, busy, onSupplem
     }}
   }
   function measureColumn(title,key,width,defaultUnit,min,precision) {
-    return {title,dataIndex:key,width,render:(value,lot)=>{
+    return {title:requiredTitle(title),dataIndex:key,width,onCell:lot=>!editing && !busy ? {
+      title:'双击编辑'+title, tabIndex:0, className:'inbound-mark-cell',
+      onDoubleClick:()=>begin(lot,key),
+      onKeyDown:event=>{if(event.key==='Enter'){event.preventDefault();begin(lot,key)}},
+    } : {},render:(value,lot)=>{
       const unit=lot[key+'Unit'] || defaultUnit
-      if (editing?.id===lot.id && !activeField) return <InputNumber aria-label={title}
-        value={draft[key]} min={min} precision={precision} addonAfter={unit} onChange={v=>change(key,v)}/>
+      if (editing?.id===lot.id && (!activeField || activeField===key)) return <div>
+        <InputNumber aria-label={title} autoFocus disabled={busy} status={error?'error':undefined}
+          aria-invalid={Boolean(error)} aria-describedby={error?'inbound-'+lot.id+'-'+key+'-error':undefined}
+          value={draft[key]} min={min} max={999999999} precision={precision} addonAfter={unit} onChange={v=>change(key,v)}
+          onKeyDown={event=>{
+            if(event.nativeEvent.isComposing || busy)return
+            if(event.key==='Enter'){event.preventDefault();save()}
+            if(event.key==='Escape')setEditing(null)
+          }}/>
+        {error && <div className="inbound-field-error" id={'inbound-'+lot.id+'-'+key+'-error'} role="alert">{error}</div>}
+      </div>
       return value==null ? '—' : value+' '+unit
     }}
   }
@@ -77,7 +104,7 @@ export default function InboundBoard({ lots, customers, fabrics, busy, onSupplem
   const columns = [
     {title:'序号',width:52,render:(_,lot,i)=>(visiblePage-1)*size+i+1}, field('业务员','sales',85),
     editable('客户','client',130), editable('订字','mark',125),
-    {title:'品名',dataIndex:'fabric',width:130,render:(name,lot)=>editing?.id===lot.id && !activeField
+    {title:requiredTitle('品名'),dataIndex:'fabric',width:130,render:(name,lot)=>editing?.id===lot.id && !activeField
       ? <InboundSelect aria-label="品名" placeholder="选择品名" choices={fabrics} allowNew value={draft.fabric} onChange={v=>change('fabric',v)}/>
       : <button type="button" className="inbound-cell-action" disabled={!!editing||busy}
           aria-label="补充白坯信息" onClick={()=>onFabric(lot)}>{name || '补充品名'}</button>},
@@ -85,12 +112,12 @@ export default function InboundBoard({ lots, customers, fabrics, busy, onSupplem
     {title:'收货数量',width:125,render:(_,lot)=>receiptQuantity(lot)},
     editable('规格','spec',115), {title:'收货日期',width:145,render:(_,lot)=>lot.receivedAt?dayjs(lot.receivedAt).format('YYYY-MM-DD HH:mm'):'—'},
     field('收货类型','type',95), {title:'坯布批次',width:142,render:(_,lot)=><button className="order-code" onClick={()=>onDetail(lot.id)}>{lot.id}</button>},
-    {title:'操作',width:154,fixed:'right',render:(_,lot)=>editing?.id===lot.id
+    {title:'操作',width:editing?140:92,fixed:'right',render:(_,lot)=>editing?.id===lot.id
       ? <Space size={4}><Button size="small" type="primary" loading={busy} onClick={save}>保存</Button><Button size="small" disabled={busy} onClick={()=>setEditing(null)}>取消</Button></Space>
-      : <Space size={6}><Button type="link" size="small" disabled={!!editing||busy} onClick={()=>begin(lot)}>编辑</Button>
+      : <Space size={6}>
           <Popconfirm title={'确认将 '+lot.id+' 入库？'} disabled={!readyToStore(lot)||!!editing||busy} onConfirm={()=>onStore(lot)}>
             <Button type="link" size="small" disabled={!readyToStore(lot)||!!editing||busy}>入库</Button>
-          </Popconfirm><Button type="link" size="small" disabled={!!editing||busy} onClick={()=>onSupplement(lot)}>补充信息</Button></Space>}
+          </Popconfirm></Space>}
   ]
   return <>
     <form className="filter-row inbound-list-search" role="search" aria-label="白坯入库搜索与筛选" onSubmit={event=>{event.preventDefault();if(!editing)apply(inputs)}}>

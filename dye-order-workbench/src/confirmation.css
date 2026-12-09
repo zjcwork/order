@@ -1,9 +1,10 @@
 .check-panel-title,.deadline-input{display:flex;align-items:center;gap:12px}
 .check-panel-title{justify-content:space-between}
 .check-panel-title:has(.color-reference-mark){flex-wrap:wrap;justify-content:flex-start}
-.color-reference-mark{display:flex;align-items:center;gap:8px;font-size:13px;color:#58657c;min-width:0}
+.color-reference-mark{display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;font-size:13px;color:#58657c;min-width:0}
 .color-reference-mark strong{color:#2f3c57;overflow-wrap:anywhere}
-.color-reference-mark .ant-select{width:165px}
+.reference-interval{color:#53617a;font-variant-numeric:tabular-nums}
+.reference-interval.is-overdue{color:#b82432;font-weight:600}
 .color-reference-mark + .color-stock{margin-inline-start:auto}
 .order-change-details{list-style:none;margin:0;padding:0;white-space:pre-wrap;overflow-wrap:anywhere}
 .order-change-details li + li{margin-top:5px}
@@ -60,6 +61,7 @@
 .confirmation-fabric-inputs>.check-fields{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .confirmation-fabric-inputs .ant-form-item{min-width:0;margin-bottom:0}
 .confirmation-fabric-inputs .ant-form-item-label{padding-bottom:4px}
+.confirmation-fabric-inputs .warp-change-note{color:#b42318;overflow-wrap:anywhere}
 .confirmation-fabric-inputs .ant-input-number{min-width:0;flex:1}
 .confirmation-fabric-inputs .inbound-blend-inputs{gap:8px 12px}
 .confirmation-fabric-inputs .inbound-blend-inputs label{max-width:100%;flex-wrap:wrap}

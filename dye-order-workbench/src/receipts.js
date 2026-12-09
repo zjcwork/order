@@ -25,6 +25,15 @@ function numeric(value) {
   return typeof value === 'number' || typeof value === 'string' ? Number(value) : NaN
 }
 
+export function roundReceiptEntry(line) {
+  const result = {...line}
+  for (const field of ['rolls','meters','rollsPerPack','metersPerRoll']) {
+    const value = numeric(line[field])
+    if (Number.isFinite(value) && value >= 0) result[field] = Math.round(value)
+  }
+  return result
+}
+
 function measure(line, unit) {
   const key = receiptAmountField[unit]
   if (Object.hasOwn(line, key)) return numeric(line[key])

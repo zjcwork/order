@@ -23,6 +23,21 @@ test('参考订字可暂存并在确认后修改，变更时间、人员、原�
   assert.deepEqual(event.changes,[{label:'参考订字',before:'阳光1982',after:'华锦2601'}])
 })
 
+test('参考订字相同也能更换选中的订单和色号，暂存与变更履历记录准确',()=>{
+  const selection={referenceMark:'同名订字',referenceMarkOrderId:'DY-REF-1',referenceMarkColorCode:'漂白'}
+  const original=saveIntake({...complete(),status:'待确认'},selection,'待确认',actor,[])
+  assert.deepEqual(Object.fromEntries(Object.keys(selection).map(key=>[key,getFields(original)[key]])),selection)
+  const updated=amend({...original,status:'已确认'},{
+    referenceMark:'同名订字',referenceMarkOrderId:'DY-REF-2',referenceMarkColorCode:'耐光藏青',
+  })
+  assert.equal(updated.referenceMarkOrderId,'DY-REF-2')
+  assert.equal(updated.referenceMarkColorCode,'耐光藏青')
+  assert.deepEqual(updated.history.at(-1).changes,[
+    {label:'参考订单号',before:'DY-REF-1',after:'DY-REF-2'},
+    {label:'参考色号',before:'漂白',after:'耐光藏青'},
+  ])
+})
+
 test('加工要求多选沿用旧单内容，明细与汇总同步保存并可删除',()=>{
   const order=complete()
   const rows=orderProcessingRows(order)
@@ -84,6 +99,8 @@ test('只保留可编辑字段的实际变化，订单号、白坯规格、库�
 
 test('旧订单原有缺项可逐步补正；初始化的报单时间、计量单位、颜色色块和空值均不构成改动', () => {
   const old = {...seed().find(order=>order.status==='已确认'),warp:'棉 95% / 氨纶 5%'}
+  delete old.sizing
+  delete old.original.sizing
   const initialized = {...getFields(old),reportedAt:reportTime(old),qtyUnit:'kg',widthUnit:'cm',weightUnit:'g/m²',
     planQtyUnit:'匹',shade:'#000000',warp:'棉、氨纶',colorNote:' ',otherColors:orderColors(old).slice(1)}
   assert.throws(() => amend(old,initialized),/实际|变更|修改/)

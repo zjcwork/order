@@ -1,7 +1,7 @@
 import React, { useState } from 'react'
 import { AutoComplete, Button, Checkbox, Empty, Input, InputNumber, Modal, Select, Tooltip } from 'antd'
 import { CheckOutlined, DeleteOutlined, HistoryOutlined, PlusOutlined } from '@ant-design/icons'
-import { colorFields, orderColors } from './confirmation'
+import { sampleTypeChoices, orderColors } from './confirmation'
 import { nextSampleCode, samples } from './data'
 import { dyeOptions } from './workflow'
 import './report-details.css'
@@ -13,11 +13,11 @@ const sampleOptions = samples.map(sample => ({
   code: sample.code,
   label: <span className="report-sample-option"><i style={{ backgroundColor: sample.hex }}/>{sample.name}<small>{sample.code}</small></span>,
 }))
-const sampleTypes = choices(colorFields.find(field => field.key === 'sampleType').choices)
+const sampleTypes = choices(sampleTypeChoices)
 const dyeTypes = choices(dyeOptions)
 const colorColumns = [
   ['序号', 42], ['全流程', 62], ['色号', 119], ['颜色', 100, true], ['总缸数', 76, true],
-  ['匹数', 72, true], ['米数', 81, true], ['打样情况', 97], ['建议染料类型', 130], ['备注', 120], ['操作', 48],
+  ['匹数', 72, true], ['米数', 81, true], ['打样情况', 97, true], ['建议染料类型', 130], ['备注', 120], ['操作', 48],
 ]
 
 function reportedColors(order) {
@@ -74,7 +74,7 @@ export function ReportColors({ value = [], onChange, orders = [], client = '' })
       <Tooltip title={clientName ? undefined : '请先选择客户'}>
         <span><Button icon={<HistoryOutlined/>} disabled={!clientName} onClick={() => setShowHistory(true)}>历史报单</Button></span>
       </Tooltip>
-      <Button type="primary" ghost icon={<PlusOutlined/>} onClick={() => onChange([...value, { fullProcess: true }])}>新增颜色</Button>
+      <Button type="primary" ghost icon={<PlusOutlined/>} onClick={() => onChange([...value, { fullProcess: true, sampleType:'不打不抄' }])}>新增颜色</Button>
     </div>
     <div className="report-details-scroll" role="region" aria-label="颜色明细" tabIndex={0}>
       <table className="report-colors-table">
@@ -97,8 +97,8 @@ export function ReportColors({ value = [], onChange, orders = [], client = '' })
               <InputNumber aria-label={rowLabel + label} aria-required="true" value={line[key] ?? null} min={key === 'colorVats' ? 1 : 0.01}
                 precision={key === 'colorVats' ? 0 : undefined} controls={false} placeholder="输入" onChange={amount => updateLine(index, { [key]: amount })}/>
             </td>)}
-            <td><Select aria-label={rowLabel + '打样情况'} allowClear options={sampleTypes} value={line.sampleType || undefined}
-              placeholder="请选择" onChange={sampleType => updateLine(index, { sampleType })}/></td>
+            <td><Select aria-label={rowLabel + '打样情况'} aria-required="true" options={sampleTypes} value={line.sampleType}
+              onChange={sampleType => updateLine(index, { sampleType })}/></td>
             <td><AutoComplete aria-label={rowLabel + '建议染料类型'} value={line.requestedDye ?? ''} options={dyeTypes}
               filterOption={matchesText} popupMatchSelectWidth={176} placeholder="选择或输入"
               onChange={requestedDye => updateLine(index, { requestedDye })}/></td>

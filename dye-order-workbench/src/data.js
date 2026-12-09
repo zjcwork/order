@@ -1,10 +1,13 @@
 import dayjs from 'dayjs'
-import { checks, fiberNames, reportFields, reportColorKeys, issuesFor, orderColors, photoReport, reportedFabricSpecs, requireTrialMeters } from './confirmation.js'
+import { checks, fiberNames, reportFields, reportColorKeys, issuesFor, normalizeSampleType, orderColors, photoReport, referenceMarkFields, reportedFabricSpecs, requireTrialMeters, sameWarpComposition } from './confirmation.js'
 import { readLots, validateAllocations, warehouseKey } from './warehouse.js'
 import { act } from './workflow.js'
+import { canHandle } from './staff.js'
 import { applyTrialAction, inspectionItems } from './trial-cards.js'
 import { currentInspection } from './trial-cycle.js'
-import {trialCardDemoOrders,trialDemoVersion} from './trial-card-demo.js'
+import { owningOrder, updateSelectedTrial } from './trial-card-context.js'
+import {trialCardDemoOrders,trialDemoVersion,withTrialDemoDefaults} from './trial-card-demo.js'
+import {withDemoSizing} from './demo-sizing.js'
 
 export const statuses = ['待确认', '待补充', '已确认']
 export const samples = [
@@ -67,14 +70,15 @@ export function fieldRules(key, label) {
 }
 
 export function getFields(o) {
-  const keys = ['client','mark','referenceMark','qty','qtyUnit','due','shade','process','note','priority','checkVersion','photoSource','stockExcluded','allocations','otherColors',
+  const keys = ['client','mark','qty','qtyUnit','due','shade','process','note','priority','checkVersion','photoSource','stockExcluded','allocations','otherColors',
     'reportVersion','orderType','sales','reportLots','requirements','widthMin','widthMax','finishedWidthUnit','weightMin','weightMax','finishedWeightUnit',
-    ...reportColorKeys,...reportFields.map(f=>f.key)]
+    ...reportColorKeys,...referenceMarkFields.map(field=>field.key),...reportFields.map(f=>f.key)]
   return Object.fromEntries(keys.filter(k=>o[k] !== undefined).map(k=>[k,o[k]]))
 }
 
 const reportDays = [5,7,3,6,4,8,5,4,3,3].flatMap((count,day)=>Array(count).fill(day))
 const demoOrdersWithoutRatio = 2
+const demoOrderType=index=>index%7?'正常订单':'试样单'
 const demoShades = [
   {colorCode:'730E-1',color:'深海蓝',shade:'#344d69'},
   {colorCode:'门555',color:'燕麦米',shade:'#c6b193'},
@@ -114,10 +118,10 @@ export function seed(base = today()) {
     const status = i < 6 ? first[i] : rest[((i-6)*13)%42]
     const submitted = base.subtract(reportDays[i], 'day').hour(10).minute(48 - (i-reportDays.indexOf(reportDays[i]))*6)
     const quantity=demoQuantities[i%demoQuantities.length]
-    const o = {
+    const o = withDemoSizing({
       ...demoRequirements,demoRequirementsVersion:1,
       id: 'DY-' + submitted.format('YYMMDD') + '-' + String(48-i).padStart(3,'0'),
-      created: submitted.toISOString(), client: clients[i%8], fabric: f[0], orderType:i%7?'正常订单':'试样单',
+      created: submitted.toISOString(), client: clients[i%8], fabric: f[0], orderType:demoOrderType(i),
       composition:i<demoOrdersWithoutRatio ? fiberNames(f[1]) : f[1],
       mark: clients[i%8].slice(0,2)+submitted.format('YYMM')+'-'+(142+i),
       weight: status==='待补充' ? null : Number(f[2]), width:Number(f[3]),
@@ -126,7 +130,7 @@ export function seed(base = today()) {
       otherColors:[{...demoShades[(idx+1)%demoShades.length],colorVats:1,colorRolls:quantity.second,colorQtyUnit:quantity.unit,bathRaw:'1:10'}],
       due:base.add([3,6,8,2,10,12,7,5,9,14,4][i%11], 'day').format('YYYY-MM-DD'),
       priority:[0,3,9,13,17,26,32,37,44].includes(i), note:'', status, owner:'林晓',
-    }
+    })
     o.original=getFields(o)
     o.history=[{time:o.created, action:'录入客户报单', by:'林晓'}]
     if(status!=='待确认') o.history.push({time:submitted.add(25,'minute').toISOString(),action:status==='已确认'?'确认订单':'暂存补充资料',by:'林晓'})
@@ -184,11 +188,24 @@ function seedReview(order, index) {
 function upgradeDemoOrders(rows) {
   const fixturesByDay=new Map()
   return rows.map(order=>{
-    if(order.checkVersion || order.reportVersion || order.allocations?.length ||
+    if (order.trialDemoVersion && /^DY-DEMO-TRIAL-\d{3}$/.test(order.id)) return withDemoSizing(order)
+    if(order.reportVersion || order.allocations?.length ||
       order.history?.[0]?.action!=='录入客户报单' || order.history[0].time!==order.created) return order
     const id=/^DY-\d{6}-(\d{3})$/.exec(order.id)
     const index=id ? 48-Number(id[1]) : -1
     if(index<0 || index>=48) return order
+    const created=dayjs(order.created)
+    if (created.isValid() && order.id.slice(3,9)===created.format('YYMMDD') &&
+        order.original?.client===clients[index%clients.length] && order.original.fabric===fabrics[index%fabrics.length][0] &&
+        (order.demoRequirementsVersion===1 || order.original.mark===clients[index%clients.length].slice(0,2)+created.format('YYMM')+'-'+(142+index))) {
+      order=withDemoSizing(order)
+      if (!order.orderType || order.orderType==='客户报单') {
+        const originalType=order.original.orderType
+        const orderType=originalType && originalType!=='客户报单'?originalType:demoOrderType(index)
+        order={...order,orderType,original:{...order.original,orderType}}
+      }
+    }
+    if (order.checkVersion) return order
     const oldComposition=fabrics[index%fabrics.length][1]
     const updateComposition=index<demoOrdersWithoutRatio && !order.blend && !order.original?.blend &&
       order.composition===oldComposition && order.original?.composition===oldComposition
@@ -234,10 +251,10 @@ function upgradeDemoOrders(rows) {
     const compositionFields=updateComposition?{composition:demo.composition}:{}
     const requirementFields=missingRequirements?{...demoRequirements,demoRequirementsVersion:1}:{}
     const reported=demoColorFields(demo.original)
-    return {...order,...compositionFields,...requirementFields,mark:demo.mark,...reported,
+    return withDemoSizing({...order,...compositionFields,...requirementFields,mark:demo.mark,...reported,
       ...(order.card && demo.scheduledVatNo && {scheduledVatNo:demo.scheduledVatNo,planQtyUnit:demo.planQtyUnit,otherColors:demo.otherColors}),
       original:{...order.original,...compositionFields,...(missingRequirements?demoRequirements:{}),mark:demo.mark,...reported},
-      ...(order.lab?.decision==='通过' && demo.lab && {lab:{...order.lab,color:demo.color,colorCode:demo.colorCode,colors:demo.lab.colors}})}
+      ...(order.lab?.decision==='通过' && demo.lab && {lab:{...order.lab,color:demo.color,colorCode:demo.colorCode,colors:demo.lab.colors}})})
   })
 }
 
@@ -257,8 +274,12 @@ export function readOrders(storage = localStorage) {
 
 export async function ensureTrialCardDemos(storage = localStorage, date = dayjs()) {
   function commit() {
-    const records = readOrders(storage)
-    if (records.some(order=>order.trialDemoVersion===trialDemoVersion)) return {records}
+    const previous = readOrders(storage)
+    const records = previous.map(withTrialDemoDefaults)
+    if (records.some(order=>order.trialDemoVersion===trialDemoVersion)) {
+      if(records.some((order,index)=>order!==previous[index]))storage.setItem(storeKey,JSON.stringify(records))
+      return {records}
+    }
     const ids = new Set(records.map(order=>order.id))
     const examples = trialCardDemoOrders(date).filter(order=>!ids.has(order.id))
     const updated = [...examples,...records]
@@ -310,14 +331,16 @@ export async function persistTrialBatch(entries, action, fieldsList, actor, stor
     for (const [i,entry] of entries.entries()) {
       const expected = entry?.order
       const original = originals.get(expected?.id)
-      checkOrderVersion(expected,original)
+      checkOrderVersion(expected && owningOrder(expected),original)
       // Multiple historical records can belong to the same selected card.
       const order = updated.get(original.id) || original
       const fields = fieldsList[i]
       if (!fields || typeof fields !== 'object') throw new Error('请核对带布卡办理资料')
-      if (action === 'confirm' && (!entry.record?.id || entry.record.id !== currentInspection(order)?.id)) throw orderConflict()
       if (action === 'print' && entry.record && entry.record.id !== fields.recordId) throw orderConflict()
-      const next = applyTrialAction(order,action,fields,actor,time)
+      const next = updateSelectedTrial(order,expected,view=>{
+        if (action === 'confirm' && (!entry.record?.id || entry.record.id !== currentInspection(view)?.id)) throw orderConflict()
+        return applyTrialAction(view,action,fields,actor,time)
+      })
       if (next !== order) updated.set(order.id,next)
     }
     const records = live.map(order => updated.get(order.id) || order)
@@ -337,7 +360,7 @@ export async function persistLots(change, storage = localStorage) {
 }
 
 export function confirmOrder(order,actor) {
-  if(actor?.role!=='业务跟单员') throw new Error('请切换至业务跟单员确认订单')
+  if(!canHandle(actor,'业务跟单员')) throw new Error('仅生产科或业务跟单员可确认订单')
   if(!actor.name?.trim()) throw new Error('请填写经办人')
   if(order?.status!=='待确认') throw new Error('仅可确认待确认订单')
   requireTrialMeters(orderColors(order))
@@ -349,10 +372,13 @@ export function confirmOrder(order,actor) {
 }
 
 export function saveIntake(previous, fields, status, actor, live, sourceLot) {
-  if (actor.role !== '业务跟单员') throw new Error('请切换至业务跟单员办理报单')
-  if (previous?.status === '已确认') throw new Error('该订单已经确认，请进入审核与带布')
+  if (!canHandle(actor,'业务跟单员')) throw new Error('仅生产科或业务跟单员可办理报单')
+  if (previous?.status === '已确认') throw new Error('该订单已经确认，请进入工艺审核')
   const source=previous || sourceLot || (fields.photoSource ? photoReport() : null)
   const updated = {...previous, ...fields, ...reportedFabricSpecs(source)}
+  if (previous && !sameWarpComposition(previous.warp,updated.warp)) updated.warpEdited=true
+  updated.sampleType=normalizeSampleType(updated.sampleType)
+  if (updated.otherColors) updated.otherColors=updated.otherColors.map(line=>({...line,sampleType:normalizeSampleType(line.sampleType)}))
   if(status==='已确认') requireTrialMeters(orderColors(updated))
   if (updated.checkVersion && status === '已确认') {
     if (!updated.client?.trim() || !Number.isFinite(updated.qty) || updated.qty <= 0) throw new Error('请填写客户和订单数量')

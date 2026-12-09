@@ -1,7 +1,7 @@
 import React,{useEffect,useState} from 'react'
 import {Button,Form,InputNumber,Popconfirm,Table,Tooltip} from 'antd'
 import {DeleteOutlined,PlusOutlined} from '@ant-design/icons'
-import {colorFields,colorIssues,colorQuantityText,displayPlanBath,orderColors,plannedOrderColors} from './confirmation'
+import {colorFields,colorIssues,colorQuantityText,displayPlanBath,orderColors,plannedOrderColors,trialMetersField} from './confirmation'
 import {dependentVatFields} from './vat-planning'
 import {Fields,fieldControl} from './ConfirmationFields'
 import {samples} from './data'
@@ -73,7 +73,8 @@ export default function ColorDetailsTable({values,context,onChange,validationAtt
       <dt>{fields[key].label}</dt><dd>{display(row[key])}</dd></div>)}</dl>
     return <div className="color-line-detail">
       <h5>{row.colorCode || '色号明细'}</h5>
-      <Fields fields={detailKeys.map(key=>fields[key])} missing={colorIssues(row)} context={{...context,line:row}} prefix={prefixFor(row.index)}/>
+      <Fields fields={[...detailKeys.map(key=>fields[key]),...(context.canEditTrialMeters && row.needsTrial==='是'?[trialMetersField]:[])]}
+        missing={colorIssues(row)} context={{...context,line:row}} prefix={prefixFor(row.index)}/>
     </div>
   }
   function toggleRow(index) {

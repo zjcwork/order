@@ -1,8 +1,84 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import {emptyOrderQuery,groupColorReviews,matchesOrderQuery,orderSearchInfo,referenceMarksFor} from '../src/order-query.js'
+import {emptyOrderQuery,filterBySampleType,groupColorReviews,matchesOrderQuery,orderColorRows,orderSearchInfo,referenceMarksFor,referenceOrderFor,referenceReportInterval} from '../src/order-query.js'
 import {readOrders,samples,seed} from '../src/data.js'
 import {orderColors,reportedColorQuantity} from '../src/confirmation.js'
+import {sizingChoices} from '../src/inbound-catalog.js'
+import {trialCardDemoOrders} from '../src/trial-card-demo.js'
+
+test('打样类型标签按色号计数，保留混合订单的原色号索引，审色草稿只影响颜色审核',()=>{
+  const order={id:'A',color:'白',colorCode:'01',sampleType:'大货',
+    otherColors:[{color:'红',colorCode:'02',sampleType:'抄样'},{color:'蓝',colorCode:'03',sampleType:'复样'}],
+    labDraft:{1:{color:'红',colorCode:'02',sampleType:'打样'}}}
+  const rows=[{order},{order:{id:'B'}}]
+  const report=filterBySampleType(rows,'抄样','report')
+  assert.deepEqual(report.counts,{全部:4,打样:1,抄样:1,不打不抄:2})
+  assert.equal(report.groups.length,1)
+  assert.equal(report.groups[0].order,order)
+  assert.deepEqual(report.groups[0].colors.map(({line,index})=>[line.colorCode,index]),[['02',1]])
+  const lab=filterBySampleType(rows,'打样','lab')
+  assert.deepEqual(lab.counts,{全部:4,打样:2,抄样:0,不打不抄:2})
+  assert.deepEqual(lab.groups[0].colors.map(item=>item.index),[1,2])
+  assert.deepEqual(filterBySampleType(rows,'抄样','lab').groups,[])
+  assert.deepEqual(filterBySampleType(rows,'全部','process').counts,report.counts)
+})
+
+test('工艺待审核逐行显示色号及打样类型，筛选后按可见色号合并订单',()=>{
+  const order={id:'A',colorCode:'漂白',sampleType:'不打不抄',
+    otherColors:[{colorCode:'3#雾蓝',sampleType:'打样'},{colorCode:'8#炭灰',sampleType:'不打不抄'}]}
+  const grouped=[{order,review:{label:'待开卡'}}]
+  const list=type=>orderColorRows(filterBySampleType(grouped,type,'process').groups)
+  assert.deepEqual(list('全部').map(row=>[row.line.colorCode,row.type,row.rowSpan]),[
+    ['漂白','不打不抄',3],['3#雾蓝','打样',0],['8#炭灰','不打不抄',0],
+  ])
+  const filtered=list('打样')
+  assert.equal(filtered.length,1)
+  assert.deepEqual([filtered[0].key,filtered[0].rowSpan],[list('全部')[1].key,1])
+  assert.equal(filtered[0].order,order)
+  assert.equal(filtered[0].review,grouped[0].review)
+})
+
+test('工艺审核按验收记录当时的色号筛选，保留操作对应的原记录',()=>{
+  const order={id:'A',sampleType:'不打不抄'}
+  const record={id:'pass',snapshot:{colors:[{colorCode:'旧色',sampleType:'打样'}]}}
+  const result=filterBySampleType([{key:'prior',order,record},{key:'current',order}],'打样','process')
+  assert.deepEqual(result.counts,{全部:2,打样:1,抄样:0,不打不抄:1})
+  assert.deepEqual(result.groups.map(row=>[row.key,row.record,row.colors[0].line.colorCode]),[['prior',record,'旧色']])
+})
+
+test('旧示例恢复订单类型时优先用原始报单，保留业务报单原值',()=>{
+  const legacy=seed().slice(0,3).map(order=>({...order,orderType:'客户报单',
+    original:{...order.original,orderType:undefined}}))
+  legacy[1].original.orderType='厂外改染'
+  legacy[2].reportVersion=1
+  const rows=readOrders({getItem:()=>JSON.stringify(legacy)})
+  assert.deepEqual(rows.map(order=>order.orderType),['试样单','厂外改染','客户报单'])
+  assert.deepEqual(rows.map(order=>order.original.orderType),['试样单','厂外改染',undefined])
+})
+
+test('示例原始报单带出浆料，旧示例回填时保留人工修改及真实报单',()=>{
+  const orders=[...seed(),...trialCardDemoOrders()]
+  const legacy=orders.map(order=>{
+    assert.ok(sizingChoices.includes(order.sizing), order.fabric)
+    assert.equal(order.original.sizing,order.sizing)
+    const copy=structuredClone(order)
+    delete copy.sizing
+    delete copy.original.sizing
+    return copy
+  })
+  const edited={...legacy[0],checkVersion:1,sizing:'淀粉浆+PVA浆'}
+  const real={...legacy[0],reportVersion:1}
+  const savedOriginal={...edited,original:{...edited.original,sizing:'PVA浆'}}
+  const restored=readOrders({getItem:()=>JSON.stringify([...legacy,edited,real,savedOriginal])})
+  for (const [i,order] of orders.entries()) {
+    assert.equal(restored[i].original.sizing,order.sizing)
+    assert.equal(restored[i].sizing,order.sizing)
+  }
+  assert.equal(restored.at(-3).sizing,edited.sizing)
+  assert.equal(restored.at(-3).original.sizing,orders[0].sizing)
+  assert.equal(restored.at(-2).original.sizing,undefined)
+  assert.equal(restored.at(-1).original.sizing,'PVA浆')
+})
 
 test('参考订字从引用的订单及其批次取值，候选去重并排除本单',()=>{
   const order={id:'DY-1',mark:'当前订字',referenceOrder:'DY-2',otherColors:[{referenceOrder:'DY-3'},{referenceOrder:'DY-2'}]}
@@ -14,6 +90,28 @@ test('参考订字从引用的订单及其批次取值，候选去重并排除�
   const copy={id:'DY-1',colorCode:'C',color:'红',lab:{decision:'通过',
     colors:[{colorCode:'C',color:'红',sampleType:'抄样',copyOrderId:'DY-2',copyColorCode:'B'}]}}
   assert.deepEqual(referenceMarksFor(copy,others).linked,['历史订字'])
+})
+
+test('参考订字重名时按选中的订单识别，旧记录只在订字唯一时推断',()=>{
+  const current={id:'DY-1',mark:'当前订字'}
+  const older={id:'DY-2',mark:'重复订字'}
+  const newer={id:'DY-3',mark:'重复订字'}
+  const fromLot={id:'DY-4',allocations:[{lotId:'B4'}]}
+  const orders=[current,older,newer,fromLot]
+  const lots=[{id:'B4',mark:'批次订字'}]
+  assert.equal(referenceOrderFor(current.id,{referenceMark:'重复订字',referenceMarkOrderId:older.id},orders,lots),older)
+  assert.equal(referenceOrderFor(current.id,{referenceMark:'重复订字'},orders,lots),undefined)
+  assert.equal(referenceOrderFor(current.id,{referenceMark:'批次订字'},orders,lots),fromLot)
+  assert.equal(referenceOrderFor(current.id,{referenceMark:'当前订字'},orders,lots),undefined)
+})
+
+test('报单间隔按自然月计算，恰好六个月不标红',()=>{
+  const compare=referenceReportInterval
+  assert.deepEqual(compare('2026-08-31 10:30','2026-02-28 10:30'),{text:'6 个月 3 天',overSixMonths:true})
+  assert.deepEqual(compare('2026-08-31 10:30','2026-03-01 10:30'),{text:'5 个月 30 天',overSixMonths:false})
+  assert.deepEqual(compare('2026-04-30 10:30','2025-10-31 10:30'),{text:'6 个月',overSixMonths:false})
+  assert.deepEqual(compare('2025-10-31 10:30','2026-04-30 10:31'),{text:'6 个月 1 分钟',overSixMonths:true})
+  assert.equal(compare('', '2026-11-30 10:30'),null)
 })
 
 test('审色标签按订单计数，区分暂存、通过、退回和重新送审',()=>{

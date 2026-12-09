@@ -3,10 +3,16 @@ import {Modal} from 'antd'
 import TrialCardBoard from './TrialCardBoard'
 import {TrialNoticeDialog, TrialInspectionDialog, TrialConfirmationDialog, TrialRetryDialog, TrialPrintDialog, TrialBatchDialog} from './TrialCardForms'
 import {stageOf} from './workflow'
+import {trialState} from './trial-cards'
 import {currentInspection} from './trial-cycle'
+import {owningOrder} from './trial-card-context'
+import {pendingProcessReview} from './order-management'
+import TrialIssueDialog from './TrialIssueDialog'
+import TrialIssuePrintDialog from './TrialIssuePrintDialog'
 
-export default function TrialCards({orders, markForOrder, tab, onTabChange, busy, role, onRole, onOpen, onSave, onSaveBatch, onLab}) {
+export default function TrialCards({orders, markForOrder, reviewSearchInfo, salesNames, tab, onTabChange, busy, onOpen, onSave, onSaveBatch, onLab}) {
   const [dialog,setDialog] = useState(null)
+  const [printOrder,setPrintOrder] = useState(null)
   const candidates = orders.filter(order => stageOf(order)==='issue' && !order.trialNotice?.quantity)
   const close = () => setDialog(null)
 
@@ -16,7 +22,8 @@ export default function TrialCards({orders, markForOrder, tab, onTabChange, busy
     const selected = dialog.entries || (dialog.order ? [dialog] : [])
     if (selected.some(({order})=>{
       const latest=orders.find(item=>item.id===order.id)
-      return order!==latest && JSON.stringify(order)!==JSON.stringify(latest)
+      const original=owningOrder(order)
+      return original!==latest && JSON.stringify(original)!==JSON.stringify(latest)
     })) setDialog(null)
   }, [orders,dialog])
 
@@ -26,18 +33,31 @@ export default function TrialCards({orders, markForOrder, tab, onTabChange, busy
     close()
     if (action==='inspect') onTabChange('confirm')
     if (action==='confirm') onTabChange(fields.result==='通过'?'done':'running')
+    if (action==='confirmProcess') onTabChange(row.review?'done':'review')
     if (action==='retry') onTabChange('running')
-    return true
+    if (action==='issue' || action==='issueTrial') onTabChange('running')
+    return row
   }
 
   function command(action,order,record) {
     if (busy) return
-    if (action==='open') return onOpen(order)
+    if (action==='details') return onOpen(owningOrder(order),{confirmationDetails:true})
+    if (action==='issueTrial') order=owningOrder(order)
+    if (action==='open' && trialState(order)!=='notice') return onOpen(order)
+    if (action==='open') action='issue'
     if (action==='cut') return save('cut',order,{cut:!order.trialNotice?.cut})
     setDialog({action,order,record:record || (order && currentInspection(order))})
   }
 
   const {action,order,record,entries} = dialog || {}
+  const reviewing=action==='processReview'
+  const confirmingProcess=action==='confirmProcess'
+  const review=reviewing ? pendingProcessReview(order) : null
+  const processAction=reviewing
+    ? trialState(order)==='notice' ? 'issue'
+      : review?.method==='直接审核' ? 'approveDirect'
+      : review?.label==='待审核' && order.card?.finishedAt ? 'approve' : 'preview'
+    : action==='issueTrial' ? 'issue' : action
   async function saveBatch(fields) {
     const kind = action==='pass' || action==='reject' ? 'confirm' : action
     if (!await onSaveBatch(kind,entries,fields)) return false
@@ -48,21 +68,31 @@ export default function TrialCards({orders, markForOrder, tab, onTabChange, busy
     return true
   }
   const props = {busy,order,record,onCancel:close,onSubmit:fields=>save(action,order,fields)}
-  const needsProduction = ['confirm','retry','pass','reject'].includes(action) && role!=='生产科'
   return <>
-    <TrialCardBoard orders={orders} markForOrder={markForOrder} tab={tab} onTabChange={onTabChange}
-      role={role} busy={busy} onCommand={command} onBatch={(kind,rows)=>setDialog({action:kind,entries:rows})}/>
+    <TrialCardBoard orders={orders} markForOrder={markForOrder} reviewSearchInfo={reviewSearchInfo} salesNames={salesNames} tab={tab} onTabChange={onTabChange}
+      onInspect={(order,fields)=>save('inspect',order,fields)} onInspectBatch={async(rows,fields)=>{
+        if(!await onSaveBatch('inspect',rows,fields))return false
+        onTabChange('confirm')
+        return true
+      }}
+      busy={busy} onCommand={command} onBatch={(kind,rows)=>setDialog({action:kind,entries:rows})}/>
     {action==='notice' && (candidates.length
       ? <TrialNoticeDialog {...props} orders={candidates} markForOrder={markForOrder} onSubmit={(selected,fields)=>save('notice',selected,fields)}/>
       : <Modal open title="新增带布通知" okText="查看颜色审核" onOk={onLab} cancelText="关闭" onCancel={close}>
           <p>当前没有可新增通知的订单。颜色审核通过后，可为尚未开卡的订单发起带布通知。</p></Modal>)}
-    {needsProduction && <Modal open title={action==='retry'?'重新带布':'确认验收'} okText="切换至生产科"
-      cancelText="取消" onCancel={close} onOk={()=>onRole('生产科')}><p>当前演示岗位为{role}，此项操作由生产科办理。</p></Modal>}
-    {entries && action!=='print' && !needsProduction && <TrialBatchDialog {...props} entries={entries}
+    {(reviewing || confirmingProcess || processAction==='issue') && <TrialIssueDialog {...props} orders={orders} markForOrder={markForOrder}
+      mode={processAction} reviewing={reviewing} reviewStatus={review?.detail || review?.label}
+      onSubmit={async(fields,options)=>{
+        const saved=await save(action==='issueTrial' ? action : processAction,order,fields)
+        if(saved && options?.print)setPrintOrder(saved)
+        return saved
+      }}/>}
+    {printOrder && <TrialIssuePrintDialog order={printOrder} markForOrder={markForOrder} onCancel={()=>setPrintOrder(null)}/>}
+    {entries && action!=='print' && <TrialBatchDialog {...props} entries={entries}
       action={action} markForOrder={markForOrder} onSubmit={saveBatch}/>}
     {action==='inspect' && !entries && <TrialInspectionDialog {...props}/>}
-    {action==='confirm' && !needsProduction && <TrialConfirmationDialog {...props}/>}
-    {action==='retry' && !needsProduction && <TrialRetryDialog {...props}/>}
+    {action==='confirm' && !confirmingProcess && <TrialConfirmationDialog {...props}/>}
+    {action==='retry' && <TrialRetryDialog {...props}/>}
     {action==='print' && <TrialPrintDialog {...props} entries={entries} markForOrder={markForOrder} onPrinted={()=>entries
       ? saveBatch(entries.map(entry=>({recordId:entry.record.id})))
       : save('print',order,{recordId:record.id})}/>}

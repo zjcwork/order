@@ -8,6 +8,15 @@ const tuesday = '2026-12-01T04:00:00.000Z'
 const header = {type:'正常收货', sales:'许云', receiver:'陈工', team:'乙', client:'华锦'}
 const line = {unit:'匹', rolls:4, meters:50, location:'A01'}
 
+test('收货表单将匹数、米数和估算值四舍五入后保存并回显，选填空值保持为空', () => {
+  const input = {...line,rolls:'9.6',meters:100.49,rollsPerPack:1.5,metersPerRoll:'120.4'}
+  const [saved] = receipts.saveReceipt([], null, header, [receipts.roundReceiptEntry(input)], 'received', monday)
+  assert.deepEqual([saved.quantity,saved.rolls,saved.meters,saved.rollsPerPack,saved.metersPerRoll],[10,10,100,2,120])
+  assert.deepEqual(receipts.roundReceiptEntry(saved),saved)
+  const blank = {rollsPerPack:null,metersPerRoll:'',length:1.25,yards:9.75}
+  assert.deepEqual(receipts.roundReceiptEntry(blank),blank)
+})
+
 test('确认收货必须有客户，每个批次沿用收货客户并可修复旧单中的空客户', () => {
   for (const client of [undefined, '', '  ', '华锦纺织', '阿联666']) {
     assert.throws(() => receipts.saveReceipt([], null, {...header,client}, [line], 'received'), /客户/)

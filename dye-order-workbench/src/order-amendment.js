@@ -1,6 +1,7 @@
-import {checks, colorFields, colorIssues, colorOrderFields, issuesFor, orderColors, plannedOrderColors,
-  reportColorKeys, reportedFabricSpecs, reportTime, referenceMarkField} from './confirmation.js'
+import {checks, colorFields, colorIssues, colorOrderFields, issuesFor, normalizeSampleType, orderColors, plannedOrderColors,
+  reportColorKeys, reportedFabricSpecs, reportTime, referenceMarkFields} from './confirmation.js'
 import {getFields, intakeColors} from './data.js'
+import {canHandle} from './staff.js'
 import {processingFields,processingRequirements,orderProcessingRows} from './order-report.js'
 
 const fixedFabric = new Set(['fabric','width','widthUnit','weight','weightUnit','composition'])
@@ -98,13 +99,13 @@ function amendColors(previous,next,input,changes) {
   if (!Array.isArray(others) || others.some(row => !row || typeof row !== 'object' || Array.isArray(row))) {
     throw new Error('请核对颜色明细')
   }
-  const submitted = [{...first,...input},...others]
+  const submitted = [{...first,...input},...others].map(row=>({...row,sampleType:normalizeSampleType(row.sampleType)}))
   const {matches,removed} = matchRows(before,submitted)
   const start = changes.length
   const modifiedByRow=[]
   const rows = submitted.map((inputRow,index) => {
     const source = before[matches[index]]
-    const row = {...source}
+    const row = {...source,sampleType:normalizeSampleType(source?.sampleType)}
     const prefix = '颜色明细第 ' + (index + 1) + ' 行 · '
     const baseline = source ? orderColors({...source,qtyUnit:previous.qtyUnit})[0] : {}
     const modified = applyFields(row,baseline,inputRow,editableColorFields,prefix,source ? changes : [])
@@ -145,7 +146,7 @@ function amendColors(previous,next,input,changes) {
 }
 
 export function amendConfirmedOrder(previous,fields,reason,actor) {
-  if (actor?.role !== '业务跟单员') throw new Error('仅业务跟单员可修改已确认订单')
+  if (!canHandle(actor,'业务跟单员')) throw new Error('仅生产科或业务跟单员可修改已确认订单')
   if (previous?.status !== '已确认') throw new Error('仅可修改已确认订单')
   if (typeof actor.name !== 'string' || !actor.name.trim()) throw new Error('请填写经办人')
   if (typeof reason !== 'string' || !reason.trim()) throw new Error('请填写修改原因')
@@ -156,7 +157,7 @@ export function amendConfirmedOrder(previous,fields,reason,actor) {
   const next = {...previous}
   const changes = []
   const baseline = {...previous,...reportedFabricSpecs(previous),reportedAt:reportTime(previous)}
-  applyFields(next,baseline,input,[referenceMarkField],'',changes)
+  applyFields(next,baseline,input,referenceMarkFields,'',changes)
   for (const group of groups) {
     const editable = group.fields.filter(field => !fixedFabric.has(field.key))
     const modified = applyFields(next,baseline,input,editable,'',changes)
@@ -171,6 +172,7 @@ export function amendConfirmedOrder(previous,fields,reason,actor) {
     next.requirements=processing.requirements
   }
   if (!changes.length) throw new Error('请实际修改订单资料后保存')
+  if (input.warpEdited===true) next.warpEdited=true
   if (changedIdentity) delete next.labDraft
   if (!previous.original) next.original = structuredClone(getFields(previous))
   const event = {action:'修改已确认订单',note:reason.trim(),time:new Date().toISOString(),
@@ -178,6 +180,10 @@ export function amendConfirmedOrder(previous,fields,reason,actor) {
   if (changedIdentity && previous.lab?.decision === '通过') {
     event.previousLab = structuredClone(previous.lab)
     next.lab = null
+    if (previous.review?.method==='直接审核') {
+      event.previousReview=structuredClone(previous.review)
+      delete next.review
+    }
   }
   next.history = [...(previous.history || []),event]
   return next

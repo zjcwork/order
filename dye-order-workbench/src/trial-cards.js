@@ -1,14 +1,21 @@
 import {orderColors} from './confirmation.js'
 import {orderSearchInfo} from './order-query.js'
 import {completionIndex, currentInspection} from './trial-cycle.js'
-import {act, stageOf} from './workflow.js'
+import {act, labColorValues, makeSteps, resetSteps, stageOf} from './workflow.js'
+import dayjs from 'dayjs'
+
+export function isCardOpenOverDay(openedAt,now=dayjs()) {
+  return Boolean(openedAt && dayjs(openedAt).isValid() && dayjs(now).diff(dayjs(openedAt))>86400000)
+}
 
 export const inspectionItems = ['工艺','pH','带色','浆料','小样','烘干','套色','弹力','手感']
 
 export function trialState(order) {
   const stage = stageOf(order)
   if (stage === 'issue') {
-    return order.trialNotice || order.lab?.colors?.some(line => line?.needsTrial === '是') ? 'notice' : null
+    const needsTrial=order.trialNotice || order.lab?.colors?.some(line=>line?.needsTrial==='是') ||
+      orderColors(order).some((line,index)=>labColorValues(order,line,index).needsTrial==='是')
+    return needsTrial ? 'notice' : null
   }
   if (!order.card || order.card.orderId !== order.id) return null
   if (stage === 'queued' || stage === 'running') return 'running'
@@ -60,7 +67,7 @@ function inspect(order, fields, event) {
   const ph = numberValue(fields.ph,'实测 pH')
   if (width <= 0) throw new Error('实测门幅须大于零')
   if (ph < 0 || ph > 14) throw new Error('实测 pH 须在 0 至 14 之间')
-  const meterSample = requiredText(fields.meterSample,'米样')
+  const meterSample = fields.meterSample===undefined ? null : requiredText(fields.meterSample,'米样')
   const checks = {}
   for (const item of inspectionItems) {
     const checked = fields.checks?.[item]
@@ -91,7 +98,7 @@ function retryCard(order, actor, event) {
   if (card.finishedAt) {
     resetCard = act({...order,review:undefined},'rework',{note:event.note},actor,event.time).card
   } else {
-    const steps = card.steps?.map(({id,name,planned}) => ({id,name,planned,percent:0,actual:''}))
+    const steps = card.steps && resetSteps(card.steps)
     resetCard = {...card,...(steps && {steps}),percent:0,operation:'待复做',
       finishedAt:null,actualProcess:'',result:'',reworkNote:event.note}
   }
@@ -106,15 +113,25 @@ function retryCard(order, actor, event) {
   return next
 }
 
-export function applyTrialAction(order, action, fields = {}, actor, time = new Date().toISOString()) {
+export function applyTrialAction(order, action, fields = {}, actor, time = new Date().toISOString(), orders = []) {
   const by = requiredText(actor?.name,'经办人')
   const card = order.card
   if (card && card.orderId !== order.id) throw new Error('带布卡与订单不匹配')
   const state = trialState(order)
   const note = fields.note?.trim() || ''
   const event = {time,by,department:actor.role,note,...(card && {cardId:card.id})}
-  if (['retry','confirm'].includes(action) && actor.role !== '生产科') throw new Error('此操作由生产科办理')
+  if (['retry','confirm','confirmProcess'].includes(action) && actor.role !== '生产科') throw new Error('此操作由生产科办理')
   switch (action) {
+    case 'issueTrial':
+      return act(order,action,{...fields,requiresAcceptance:true},actor,time,orders)
+    case 'issue':
+      if (state==='notice') return act(order,'issue',{...fields,requiresAcceptance:true},actor,time)
+      break
+    case 'approveDirect':
+      return act(order,action,fields,actor,time)
+    case 'approve':
+      if (state==='done' || !(card?.requiresAcceptance || order.trialNotice || card?.inspections?.length)) return act(order,action,fields,actor,time)
+      break
     case 'notice': {
       if (stageOf(order) !== 'issue') break
       const quantity = numberValue(fields.quantity,'带布数量')
@@ -138,8 +155,10 @@ export function applyTrialAction(order, action, fields = {}, actor, time = new D
     case 'inspect':
       if (state === 'inspect') return inspect(order,fields,event)
       break
-    case 'confirm': {
+    case 'confirm':
+    case 'confirmProcess': {
       if (state !== 'confirm') break
+      if (action!=='confirm' && fields.result!=='通过') throw new Error('请先通过本次工艺确认')
       if (!['通过','不通过'].includes(fields.result)) throw new Error('请选择确认结果')
       const inspection = currentInspection(order)
       const failed = fields.result === '不通过'
@@ -147,6 +166,8 @@ export function applyTrialAction(order, action, fields = {}, actor, time = new D
       if (failed) requiredText(note,'退回原因')
       const record = {...inspection,confirmation:fields.result,confirmationNote:note,
         confirmedBy:by,confirmedAt:time}
+      if (action!=='confirm') record.requiresProcessReview=true
+      if (!failed && fields.steps!==undefined) record.confirmedSteps=makeSteps(fields.steps,false,by,time)
       const confirmed = saveEvent(order,{...event,action:'确认带布验收',recordId:record.id,result:record.confirmation},
         {card:replaceInspection(order,record)})
       return failed ? retryCard(confirmed,actor,event) : confirmed

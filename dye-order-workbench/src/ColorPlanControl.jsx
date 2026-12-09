@@ -1,12 +1,10 @@
 import React,{useEffect,useRef,useState} from 'react'
 import {AutoComplete,Input,InputNumber,Modal} from 'antd'
 import {planningFields} from './color-plan'
-import {plannedOrderColors,trialRequirementField} from './confirmation'
-import {labColorValues} from './workflow'
-import TrialRequirementControl from './TrialRequirementControl'
+import {plannedOrderColors} from './confirmation'
 import './color-plan.css'
 
-function PlanInput({row,field,role,busy,onSave}) {
+function PlanInput({row,field,busy,onSave}) {
   const {order,line,index}=row
   const original=line[field.key] ?? null
   const [value,setValue]=useState(original)
@@ -14,7 +12,6 @@ function PlanInput({row,field,role,busy,onSave}) {
   const pending=useRef(false)
   const expected=useRef(order)
   useEffect(()=>{setValue(original)},[original])
-  const disabled=busy || role!=='业务跟单员'
   const label=(line.colorCode || '第 '+(index+1)+' 色')+' · '+field.label
   function reset() {
     setReason(null)
@@ -29,12 +26,12 @@ function PlanInput({row,field,role,busy,onSave}) {
   }
   function commit(next) {
     const clean=typeof next==='string'?next.trim() || null:next ?? null
-    if(disabled || pending.current || clean===original) return
+    if(busy || pending.current || clean===original) return
     pending.current=true
     if(order.status==='已确认') setReason({value:clean,note:''})
     else save(clean)
   }
-  const props={size:'small',value,disabled,'aria-label':label,onChange:setValue,onBlur:()=>commit(value),
+  const props={size:'small',value,disabled:busy,'aria-label':label,onChange:setValue,onBlur:()=>commit(value),
     onFocus:()=>{if(!pending.current) expected.current=order}}
   return <>
     {field.type==='number'
@@ -55,20 +52,14 @@ function PlanInput({row,field,role,busy,onSave}) {
   </>
 }
 
-export default function ColorPlanControl({field,row,role,busy,onSave}) {
-  if(field===trialRequirementField.key) {
-    const {order,line,index}=row
-    return <TrialRequirementControl row={row} values={labColorValues(order,line,index)}
-      readOnly={order.status==='已确认' || role!=='业务跟单员'} disabled={busy} onSave={onSave}/>
-  }
-  const props={row,role,busy,onSave}
-  const title=role!=='业务跟单员'?'切换至业务跟单员后可编辑':undefined
-  if(field==='quantity') return <div className="order-plan-inputs" role="group" aria-label={(row.line.colorCode || '本色号')+'预排数量'} title={title}>
+export default function ColorPlanControl({field,row,busy,onSave}) {
+  const props={row,busy,onSave}
+  if(field==='quantity') return <div className="order-plan-inputs" role="group" aria-label={(row.line.colorCode || '本色号')+'预排数量'}>
     <PlanInput {...props} field={planningFields.find(item=>item.key==='vats')}/><span>缸</span>
     <span>共</span><PlanInput {...props} field={planningFields.find(item=>item.key==='rolls')}/>
     <span>{row.line.planQtyUnit}</span>
   </div>
-  return <div className="order-plan-field" title={title}>
+  return <div className="order-plan-field">
     <PlanInput {...props} field={planningFields.find(item=>item.key===field)}/>
     {field==='vatWeight' && <span>kg</span>}
   </div>

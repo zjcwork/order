@@ -1,6 +1,6 @@
 import React from 'react'
-import {Button,Form,Modal,Select} from 'antd'
-import {checks,fiberNames,issuesFor} from './confirmation'
+import {Button,Form,Modal} from 'antd'
+import {checks,fiberNames,issuesFor,originalWarpNotice} from './confirmation'
 import {FiberDirectionDiagram} from './FabricSpecimen'
 import {FiberField,BlendInputs} from './WarehouseForms'
 import {selectedFibers} from './inbound-catalog'
@@ -8,6 +8,7 @@ import {Fields} from './ConfirmationFields'
 import {ReportProcessing} from './ReportDetails'
 import {orderProcessingRows,processingFields,processingRequirements} from './order-report'
 import ColorDetailsTable,{RemainingStock} from './ColorDetailsTable'
+import OrderReferenceMark from './OrderReferenceMark'
 import RequirementCards from './RequirementCards'
 import './confirmation.css'
 
@@ -20,7 +21,7 @@ const cardGroups=[
 const colorGroup=checks.find(group=>group.key==='color')
 const deliveryGroup=checks.find(group=>group.key==='delivery')
 
-function FabricFields({group,context,missing,values,source}) {
+function FabricFields({group,context,missing,values,source,warpNotice}) {
   const fieldsFor=(...keys)=>keys.map(key=>group.fields.find(f=>f.key===key))
   const specs=[
     ['fabric','品名',values.fabric],
@@ -37,7 +38,8 @@ function FabricFields({group,context,missing,values,source}) {
           : <dl key={key}><dt>{label}</dt><dd>{value || '未填写'}</dd></dl>)}
       </div>
       <Fields fields={fieldsFor('sizing','edge')} missing={missing} context={context}/>
-      <FiberField name="warp" label="经向成分" formatValue={fiberNames}/>
+      <FiberField name="warp" label={warpNotice===null?'经向成分':<span className="warp-change-note">经向成分</span>} formatValue={fiberNames}
+        extra={warpNotice===null?undefined:<span className="warp-change-note" role="status">原始报单：{warpNotice}</span>}/>
       <FiberField name="weft" label="纬向成分" formatValue={fiberNames}/>
       <Form.Item name="blend" label="总比例"><BlendInputs fibers={selectedFibers(specimen)}/></Form.Item>
     </div>
@@ -74,26 +76,21 @@ function FinishedRequirementsModal({values,disabled,attempted,onApply,onClose}) 
   </Modal>
 }
 
-export default function ConfirmationChecklist({sheetRef,form,values,active,onSelect,attempts=0,disabled,originalReport=false,legacyDue,references,referenceMarks,lots,orders,fabricSource,onColorChange}) {
+export default function ConfirmationChecklist({sheetRef,form,order,values,active,onSelect,attempts=0,disabled,originalReport=false,legacyDue,references,lots,orders,fabricSource,onColorChange}) {
   const issues=Object.fromEntries(checks.map(group=>[group.key,issuesFor(group,values)]))
   const deliveryFields=deliveryGroup.fields.filter(field=>originalReport ? field.key==='clientDue' : field.key!=='reportedAt')
-  const context={form,disabled,attempted:attempts>0,references}
+  const context={form,disabled,attempted:attempts>0,references,canEditTrialMeters:order.status!=='已确认'}
   return <section ref={sheetRef} className="confirmation-sheet" aria-label="订单确认资料">
     <section aria-label="白坯与要求">
       <RequirementCards groups={cardGroups} values={values} active={active} onSelect={onSelect} readOnly={disabled}
-        renderFields={group=><FabricFields group={group} context={context} missing={issues.basic} values={values} source={fabricSource}/>}/>
+        renderFields={group=><FabricFields group={group} context={context} missing={issues.basic} values={values} source={fabricSource}
+          warpNotice={originalReport?null:originalWarpNotice(order,values.warp)}/>}/>
       {active==='finished' && <FinishedRequirementsModal values={values} disabled={disabled} attempted={attempts>0}
         onApply={changes=>{form.setFieldsValue(changes);onSelect('overview')}} onClose={()=>onSelect('overview')}/>}
     </section>
     <section className="check-panel requirement-panel" data-check-group="color" aria-label={colorGroup.title}>
       <GroupHeading title={colorGroup.title}>
-        {referenceMarks && <div className="color-reference-mark">
-          <span>参考订字</span>
-          {disabled || (referenceMarks.linked.length>0 && !values.referenceMark)
-            ? <strong>{values.referenceMark || referenceMarks.linked.join(' / ') || '—'}</strong>
-            : <Form.Item noStyle name="referenceMark"><Select size="small" aria-label="参考订字" showSearch allowClear
-                placeholder="选择参考订字" options={referenceMarks.choices.map(value=>({value,label:value}))}/></Form.Item>}
-        </div>}
+        <OrderReferenceMark order={order} values={values} form={form} lots={lots} orders={orders} disabled={disabled}/>
         <RemainingStock values={values} lots={lots} orders={orders}/>
       </GroupHeading>
       <ColorDetailsTable originalReport={originalReport} validationAttempt={active==='color'?attempts:0} values={values} context={context} onChange={onColorChange}/>

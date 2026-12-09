@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { photoReport, checks, issuesFor, requiredMeters, orderColors, colorQuantityText } from '../src/confirmation.js'
+import { photoReport, checks, issuesFor, requiredMeters, orderColors, colorQuantityText, originalWarpNotice } from '../src/confirmation.js'
 import { saveIntake, getFields, confirmOrder } from '../src/data.js'
 import { stageOf } from '../src/workflow.js'
 
@@ -194,6 +194,29 @@ test('经纬向只核对成分名称，总比例可空，历史报单仍保留�
   const original={...order,photoSource:false,warp:'棉 95% / 氨纶 5%'}
   const draft=saveIntake(null,original,'待补充',actor,[])
   assert.equal(draft.original.warp,original.warp)
+})
+
+test('经向成分只提示两边都有值且成分不同的项目',()=>{
+  const raw='95% 棉 / 5% 氨纶'
+  const original={warp:raw}
+  const order={id:'DY-WARP',original,warp:'氨纶、棉',history:[]}
+  assert.equal(originalWarpNotice(order,order.warp),null)
+  assert.equal(originalWarpNotice(order,'涤纶'),raw)
+  const changed=saveIntake(order,{warp:'涤纶'},'待补充',actor,[order])
+  assert.equal(originalWarpNotice(changed,changed.warp),raw)
+  const restored=saveIntake(changed,{warp:'棉、氨纶'},'待补充',actor,[changed])
+  assert.equal(originalWarpNotice(restored,restored.warp),null)
+  assert.deepEqual(restored.original,original)
+  const history=[{changes:[{label:'经向成分',before:'棉',after:'涤纶'}]}]
+  assert.equal(originalWarpNotice({history,warp:'棉'},'棉'),null)
+  assert.equal(originalWarpNotice({history,warp:'涤纶'},'涤纶'),'棉')
+  assert.equal(originalWarpNotice({original:{},history,warpEdited:true},'棉'),null)
+  for (const blank of [undefined,null,'','  ','未填写','100%']) {
+    assert.equal(originalWarpNotice({original:{warp:blank},warpEdited:true},'涤纶'),null)
+    assert.equal(originalWarpNotice(order,blank),null)
+  }
+  assert.equal(originalWarpNotice({warp:'棉'},'棉'),null)
+  assert.equal(originalWarpNotice({original:{warp:'棉'},history:[{changes:[{label:'纬向成分'}]}]},'棉'),null)
 })
 
 test('核对已有报单时覆写请求无法更改品名、白坯数值或其单位',()=>{

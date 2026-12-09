@@ -16,19 +16,7 @@
 .lab-color-control .ant-radio-group {display:flex;align-items:center;flex-wrap:wrap;gap:2px 8px}
 .lab-color-control .ant-radio-wrapper {margin:0;white-space:nowrap;font-size:12px}
 .lab-palette-trigger.ant-btn {width:100%;display:flex;align-items:center;justify-content:flex-start;gap:6px}
-.lab-palette-name {min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lab-palette-trigger .anticon {margin-left:auto;font-size:10px;color:#8793a5}
-.lab-color-chip {display:block;width:15px;height:15px;border-radius:3px;border:1px solid rgba(26,40,63,.16);flex:none}
-.lab-palette-grid {display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:10px;max-height:calc(100dvh - 150px);overflow:auto;padding:3px}
-.lab-palette-card {display:flex;align-items:center;gap:10px;padding:10px;text-align:left;min-width:0;border:1px solid #dce1ea;border-radius:6px;background:white;color:#273149;cursor:pointer}
-.lab-palette-card .lab-color-chip {width:36px;height:36px}
-.lab-palette-card strong,.lab-palette-card small {display:block;line-height:1.5}
-.lab-palette-card strong {font-weight:600;font-size:13px}
-.lab-palette-card small {font-size:12px;color:#67748a}
-.lab-palette-card:hover,.lab-palette-card[aria-pressed=true] {border-color:#5264e8;background:#f4f6ff}
-.lab-palette-card:focus-visible {outline:2px solid #5264e8;outline-offset:1px}
-@media(max-width:720px){.lab-palette-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
-@media(max-width:480px){.lab-palette-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
 .order-swatch {min-width:0;gap:7px}
 .order-swatch .swatch {width:21px;height:21px;border-radius:4px}
 .order-swatch .color-code {font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
