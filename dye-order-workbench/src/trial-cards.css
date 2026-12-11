@@ -15,6 +15,8 @@
 .trial-board .cell-stack>span {overflow:visible}
 .trial-card-identity {display:grid;gap:3px;min-width:0;line-height:1.45}
 .trial-card-identity .order-code {justify-self:start;text-align:left}
+.trial-card-identity > .cell-stack {flex-flow:row wrap;align-items:center;column-gap:6px}
+.trial-running-identity .order-code:not(:disabled) {color:var(--ant-color-link,#1677ff)}
 .trial-card-identity .order-marks {font-size:12px}
 .trial-card-identity small {font-size:11px;color:#78859b;overflow-wrap:anywhere}
 .trial-board .cell-stack.trial-card-open-overdue > span,

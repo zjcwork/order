@@ -4,7 +4,7 @@ import {CheckCircleFilled, CloseCircleFilled, PlusOutlined, PrinterOutlined, Sea
 import dayjs from 'dayjs'
 import {pendingProcessReview} from './order-management.js'
 import {defaultOrderQuery,emptyOrderQuery,filterBySampleType,matchesOrderQuery,orderColorRows} from './order-query.js'
-import SampleTypeTabs from './SampleTypeTabs'
+import SampleTypeFilter from './SampleTypeFilter'
 import OrderStatusFilter from './OrderStatusFilter'
 import {buildTrialIssueLibrary} from './process-library.js'
 import {inspectionItems, trialState, isCardOpenOverDay} from './trial-cards.js'
@@ -176,6 +176,13 @@ function Marks({row}) {
   return row.marks.length ? <div className="order-marks">{row.marks.map(mark=><span key={mark}>{mark}</span>)}</div> : dash
 }
 
+const colorCodeColumn = column('色号',125,({line})=>display(line.colorCode))
+const orderIdentityColumns = [
+  column('订字',142,row=><OrderMarkCell order={row.order}><Marks row={row}/></OrderMarkCell>,{...orderCell,fixed:'left',className:'order-mark-column'}),
+  column('面料品名',150,({order})=><OrderFabricCell order={order}/>,orderCell),
+  colorCodeColumn,
+]
+
 function Action({action, row, dispatch, busy, children, title}) {
   return <Button size="small" type="link" disabled={busy} title={title}
     onClick={()=>dispatch(action,row.order,row.record)}>{children}</Button>
@@ -221,9 +228,7 @@ function boardColumns(tab, {offset,now,busy,onCommand,inline,processReview}) {
   const act = (row,action,label,title) => <Action row={row} action={action} dispatch={onCommand} busy={busy} title={title}>{label}</Action>
   const issue = row=>processReview && act(row,'issueTrial','开卡','新增带布卡')
   if (tab === 'review') return [
-    column('订字',142,row=><OrderMarkCell order={row.order}><Marks row={row}/></OrderMarkCell>,{...orderCell,fixed:'left',className:'order-mark-column'}),
-    column('面料品名',150,({order})=><OrderFabricCell order={order}/>,orderCell),
-    column('色号',125,({line})=>display(line.colorCode)),
+    ...orderIdentityColumns,
     column('打样类型',115,({type})=>type),
     column('带布状态',147,({review})=><div className="cell-stack">
       <span><Tag color={review.color} bordered={false}>{review.label}</Tag></span>
@@ -234,11 +239,13 @@ function boardColumns(tab, {offset,now,busy,onCommand,inline,processReview}) {
       {act(row,'processReview','工艺审核')}{issue(row)}
     </div>,{...orderCell,fixed:'right'}),
   ]
-  const showCardNumber = !(processReview && tab === 'running')
-  const identity = column(showCardNumber ? '流程卡号 / 订字 / 品名' : '订字 / 品名',['notice','running'].includes(tab)?238:176,row=><div className="trial-card-identity">
-    {showCardNumber && row.cardId && <Button type="link" size="small" className="order-code" disabled={busy}
+  const identity = column('流程卡号 / 订字 / 品名',['notice','running'].includes(tab)?238:176,row=><div className="trial-card-identity">
+    {row.cardId && <Button type="link" size="small" className="order-code" disabled={busy}
       onClick={()=>onCommand('open',row.order)} title="查看原流程卡">{row.cardId}</Button>}
-    <Marks row={row}/><small>{display(row.fabric)}</small>
+    {processReview
+      ? <OrderMarkCell order={row.order}><Marks row={row}/></OrderMarkCell>
+      : <Marks row={row}/>}
+    <small>{display(row.fabric)}</small>
   </div>)
   const cardTime = column('开卡时间',tab==='running'?150:132,row=>{
     const opened=stamp(row.cardTime)
@@ -250,27 +257,39 @@ function boardColumns(tab, {offset,now,busy,onCommand,inline,processReview}) {
   })
   const pinned = {fixed:'right'}
   const retry = row=>act(row,'retry','重带','登记重带原因')
-  if (tab === 'notice') return [
-    column('序号',58,(_row,index)=>offset+index+1), identity,
-    column('带布数量',98,({order})=>order.trialNotice?.quantity == null ? <span className="muted">待填写</span> :
-      [order.trialNotice.quantity,order.trialNotice.unit].filter(value=>value != null).join(' ')),
-    column('备注',158,({order})=>display(order.trialNotice?.note)),
-    column('订单类型',105,({order})=>display(order.orderType)),
-    column('通知时间',150,row=>stamp(row.date)), column('上次带布时间',150,row=>stamp(row.lastTrial)),
-    column('带布状态',98,()=> <Tag color="gold" bordered={false}>待开卡</Tag>),
-    column('发起人',82,({order})=>display(order.trialNotice?.by || order.lab?.by)),
-    column('切布',79,row=><Switch size="small" checked={Boolean(row.cut)} disabled={busy}
-      aria-label={row.order.id+' 切布'} checkedChildren="是" unCheckedChildren="否" onChange={()=>onCommand('cut',row.order)}/>),
-    ...(processReview ? [column('开卡',72,issue,pinned)] : []),
-  ]
-  if (tab === 'running') return [
-    identity, column('类型',100,({order})=>display(order.orderType)), cardTime,
-    column('工序信息',242,({order:{card}})=><ProcessRoute card={card}/>),
-    column('工序停留时长',146,({order})=>elapsed(operationStart(order),now)),
-    column('操作',processReview?72:104,row=><div className="trial-actions">
-      {!processReview && act(row,'open','登记','登记现场进度')}{retry(row)}
-    </div>,pinned),
-  ]
+  if (tab === 'notice') {
+    const noticeColumn = (title,width,cell,extra) => column(title,width,cell,{...(processReview && orderCell),...extra})
+    return [
+      noticeColumn('序号',58,(row,index)=>offset+(row.groupIndex ?? index)+1,processReview?{fixed:'left'}:undefined),
+      ...(processReview ? orderIdentityColumns : [identity]),
+      noticeColumn('带布数量',98,({order})=>order.trialNotice?.quantity == null ? <span className="muted">待填写</span> :
+        [order.trialNotice.quantity,order.trialNotice.unit].filter(value=>value != null).join(' ')),
+      noticeColumn('备注',158,({order})=>display(order.trialNotice?.note)),
+      ...(!processReview ? [column('订单类型',105,({order})=>display(order.orderType))] : []),
+      noticeColumn('通知时间',150,row=>stamp(row.date)), noticeColumn('上次带布时间',150,row=>stamp(row.lastTrial)),
+      noticeColumn('带布状态',98,()=> <Tag color="gold" bordered={false}>待开卡</Tag>),
+      noticeColumn('发起人',82,({order})=>display(order.trialNotice?.by || order.lab?.by)),
+      noticeColumn('切布',79,row=><Switch size="small" checked={Boolean(row.cut)} disabled={busy}
+        aria-label={row.order.id+' 切布'} checkedChildren="是" unCheckedChildren="否" onChange={()=>onCommand('cut',row.order)}/>),
+      ...(processReview ? [noticeColumn('开卡',72,issue,pinned)] : []),
+    ]
+  }
+  if (tab === 'running') {
+    const cardColumns = [
+      cardTime,
+      column('工序信息',242,({order:{card}})=><ProcessRoute card={card}/>),
+      column('工序停留时长',146,({order})=>elapsed(operationStart(order),now)),
+      column('操作',processReview?72:104,row=><div className="trial-actions">
+        {!processReview && act(row,'open','登记','登记现场进度')}{retry(row)}
+      </div>,pinned),
+    ]
+    if (processReview) return [
+      {...identity,...orderCell,width:176,fixed:'left',className:'trial-running-identity'},
+      colorCodeColumn,
+      ...cardColumns.map(col=>({...col,...orderCell})),
+    ]
+    return [identity,column('类型',100,({order})=>display(order.orderType)),...cardColumns]
+  }
   return [
     identity,
     column('异常工序',96,row=>row.differences.length ? <div className="trial-difference-names">
@@ -357,7 +376,7 @@ export default function TrialCardBoard({orders,markForOrder,reviewSearchInfo,sal
   }
   const current = Math.min(page,Math.max(1,Math.ceil(rows.length/size)))
   const offset = (current-1)*size
-  const byColor = tab==='review'
+  const byColor = Boolean(reviewSearchInfo) && ['review','notice','running'].includes(tab)
   const tableRows = byColor ? orderColorRows(rows.slice(offset,offset+size)) : rows
   const pagination = {current,pageSize:size,total:rows.length,showSizeChanger:true,pageSizeOptions:[10,20,50],
     onChange:(p,s)=>{setPage(s===size?p:1);setSize(s)}}
@@ -375,11 +394,15 @@ export default function TrialCardBoard({orders,markForOrder,reviewSearchInfo,sal
     items={Object.entries(visibleTabs).map(([key,{name}])=>({key,name,count:filtered[key].length}))}
     value={tab} onChange={changeTab}/>
   return <>
-    {reviewSearchInfo ? <OrderSearch processReview salesNames={salesNames} value={inputs}
-        customers={[...new Set(orders.filter(order=>reviewSearchInfo.get(order.id)?.sales.includes(inputs.sales))
+    {reviewSearchInfo ? <OrderSearch salesNames={salesNames} value={inputs}
+        customersForSales={sales=>[...new Set(orders.filter(order=>reviewSearchInfo.get(order.id)?.sales.includes(sales))
           .map(order=>order.client).filter(Boolean))]}
-        onChange={next=>setInputs(next.sales===inputs.sales ? next : {...next,client:undefined})} onQuery={()=>apply(inputs)}
-        onReset={()=>{setSampleType('全部');apply(emptyOrderQuery)}}/> :
+        onChange={setInputs} onQuery={apply}
+        onReset={()=>{setSampleType('全部');apply(emptyOrderQuery)}}>
+      <SampleTypeFilter counts={samples.counts} value={sampleType} onChange={type=>{
+        setSampleType(type);setPage(1);setSelection({tab,keys:[]})
+      }}/>
+    </OrderSearch> :
     <form className="filter-row board-search-panel trial-card-search" role="search" aria-label="带布卡查询" onSubmit={event=>{event.preventDefault();apply(inputs)}}>
       <Input allowClear className="search-box" prefix={<SearchOutlined/>} aria-label="搜索订字、卡号或订单号"
         placeholder="搜索订字、卡号或订单号" value={inputs.term} onChange={event=>setInputs({...inputs,term:event.target.value})}/>
@@ -402,16 +425,14 @@ export default function TrialCardBoard({orders,markForOrder,reviewSearchInfo,sal
           {tab === 'done' && <Button icon={<PrinterOutlined aria-hidden="true"/>} disabled={batchDisabled} onClick={()=>batch('print')}>打印</Button>}
         </div>}
       </header>
-      {samples ? <SampleTypeTabs counts={samples.counts} value={sampleType} onChange={type=>{
-        setSampleType(type);setPage(1);setSelection({tab,keys:[]})
-      }}/> : statusTabs}
+      {!reviewSearchInfo && statusTabs}
       <div className="table-wrap"><Table key={tab} size={selectable?'small':'middle'} tableLayout="fixed" rowKey="key" columns={columns} dataSource={tableRows} rowSelection={rowSelection}
         onRow={reviewSearchInfo ? row=>orderDetailRow(()=>onCommand('details',row.order),busy) : undefined}
         scroll={selectable || byColor ? {x:tableWidth+(selectable?selectionWidth:0)} : undefined}
         pagination={byColor ? false : {...pagination,showTotal:count=>'共 '+count+' 条'}}
         locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE}
           description={Object.values(query).some(Boolean) || sampleType!=='全部' ? '没有符合查询条件的记录' : visibleTabs[tab].empty}/>}}/></div>
-      {byColor && <footer className="list-footer"><span>共 <b>{rows.length}</b> 笔订单</span><Pagination size="small" {...pagination}/></footer>}
+      {byColor && <footer className="list-footer"><span>共 <b>{rows.length}</b> {tab==='running'?'张带布卡':'笔订单'}</span><Pagination size="small" {...pagination}/></footer>}
     </Card>
   </>
 }

@@ -46,6 +46,19 @@ test('工艺审核按验收记录当时的色号筛选，保留操作对应的�
   assert.deepEqual(result.groups.map(row=>[row.key,row.record,row.colors[0].line.colorCode]),[['prior',record,'旧色']])
 })
 
+test('待开卡按通知编号，多色号共享同一条通知和操作',()=>{
+  const notices=[
+    {key:'notice-A',order:{id:'A',colorCode:'白',otherColors:[{colorCode:'蓝',sampleType:'打样'}]}},
+    {key:'notice-B',order:{id:'B',colorCode:'黑',sampleType:'打样'}},
+  ]
+  const list=type=>orderColorRows(filterBySampleType(notices,type,'process').groups)
+  const all=list('全部')
+  assert.deepEqual(all.map(row=>[row.groupIndex,row.rowSpan,row.line.colorCode]),[[0,2,'白'],[0,0,'蓝'],[1,1,'黑']])
+  const filtered=list('打样')
+  assert.deepEqual(filtered.map(row=>[row.key,row.groupIndex,row.rowSpan]),[[all[1].key,0,1],[all[2].key,1,1]])
+  assert.equal(filtered[0].order,notices[0].order)
+})
+
 test('旧示例恢复订单类型时优先用原始报单，保留业务报单原值',()=>{
   const legacy=seed().slice(0,3).map(order=>({...order,orderType:'客户报单',
     original:{...order.original,orderType:undefined}}))

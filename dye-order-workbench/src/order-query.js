@@ -31,8 +31,8 @@ export function filterBySampleType(rows,selectedType,source) {
 }
 
 export function orderColorRows(groups) {
-  return groups.flatMap(({colors,...row})=>colors.map((color,position)=>({
-    ...row,...color,key:row.order.id+'-'+color.index,rowSpan:position===0?colors.length:0,
+  return groups.flatMap(({colors,...row},groupIndex)=>colors.map((color,position)=>({
+    ...row,...color,groupIndex,key:(row.key ?? row.order.id)+'-'+color.index,rowSpan:position===0?colors.length:0,
   })))
 }
 

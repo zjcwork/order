@@ -17,7 +17,7 @@ import {amendConfirmedOrder} from './order-amendment'
 import OrderSearch from './OrderSearch'
 import OrderFabricCell from './OrderFabricCell'
 import OrderMarkCell from './OrderMarkCell'
-import SampleTypeTabs from './SampleTypeTabs'
+import SampleTypeFilter from './SampleTypeFilter'
 import OrderStatusFilter from './OrderStatusFilter'
 import OrderManagement from './OrderManagement'
 import RecipeHistoryBoard from './RecipeHistoryBoard'
@@ -302,17 +302,18 @@ function Workbench(){
       tab={boardTab} onTabChange={setBoardTab} busy={busy} onOpen={openOrder}
       onSave={saveTrial} onSaveBatch={saveTrialBatch} onLab={()=>go('color-review')}/>:warehousePages[page]?(lotState.error?<div role="alert">{lotState.error}</div>:<Warehouse key={page} page={page} go={go} lots={lots} orders={orders} onLots={updateLots} onOrders={setOrders} customers={[...new Set([...customerNames,...lots.map(l=>l.client).filter(Boolean)])]} actor={workbenchActor.name} api={api} onReport={lot=>setEditor({order:null,lot})}/>):showOrderList?<>
       <OrderSearch value={inputs} onChange={setInputs} customers={customerNames} salesNames={salesNames} onReset={clear}
-        onQuery={()=>{if(sampleScope && inputs.client!==query.client)setSampleScope(null);applyQuery(inputs)}}/>
+        onQuery={next=>{if(sampleScope && next.client!==query.client)setSampleScope(null);applyQuery(next)}}>
+        <SampleTypeFilter counts={sampleCounts} value={sampleTypeTab} onChange={type=>{
+          if(colorReview) setReviewSampleType(type); else setOrderSampleType(type)
+          setCurrent(1)
+        }}/>
+      </OrderSearch>
       <Card className="list-card" styles={{body:{padding:0}}}><div className="panel-head order-list-header">
         <div className="section-label"><span className="section-line"/><h2>订单列表</h2></div>
         <OrderStatusFilter label={colorReview?'按颜色审核状态筛选':'按订单状态筛选'} items={tabs} value={tab} onChange={changeTab}/>
         <div className="head-buttons"><Button type="primary" icon={<PlusOutlined/>} onClick={()=>setEditor({order:null})}>新建订单</Button></div>
       </div>
       {sampleScope&&<div className="sample-scope"><span>关联色样</span><Tag color="geekblue" closable onClose={()=>{setSampleScope(null);applyQuery({...query,client:undefined})}}>{[sampleScope.fabric,sampleScope.color,sampleScope.colorCode,sampleScope.client].filter(Boolean).join(' · ')}</Tag></div>}
-      <SampleTypeTabs counts={sampleCounts} value={sampleTypeTab} onChange={type=>{
-        if(colorReview) setReviewSampleType(type); else setOrderSampleType(type)
-        setCurrent(1)
-      }}/>
       <div className="table-wrap order-list-table"><Table rowKey="key" columns={cols} dataSource={listed} onRow={orderRow} pagination={false} size="middle" tableLayout="fixed" scroll={{x:cols.reduce((sum,col)=>sum+col.width,0)}} locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="没有符合条件的订单">{activeFilter&&<Button onClick={clear}>重置筛选</Button>}</Empty>}}/></div>
       <footer className="list-footer"><span>共 <b>{filtered.length}</b> 笔订单</span><div className="pager"><Pagination size="small" current={visiblePage} total={filtered.length} pageSize={pageSize} onChange={setCurrent} showSizeChanger={false} showLessItems/><Select size="small" aria-label="每页订单数" value={pageSize} options={[6,12,24].map(n=>({value:n,label:n+' 条/页'}))} onChange={v=>{setPageSize(v);setCurrent(1)}}/></div></footer>
     </Card></>:page==='colors'?<ColorArchive orders={orders} onRelated={relatedSample}/>:<section className="list-card archive"><div className="panel-head"><div className="section-label"><span className="section-line"/><h2>{page==='clients'?'客户列表':'订单操作记录'}</h2></div><Input prefix={<SearchOutlined/>} allowClear value={archiveSearch} onChange={e=>setArchiveSearch(e.target.value)} placeholder={page==='history'?'搜索订单号或操作':'搜索客户名称'}/></div>
