@@ -18,7 +18,7 @@ export function ReportLotTable({rows,onRemove,emptyText}) {
   ]
   if(onRemove) columns.push({title:'操作',key:'action',width:65,render:(_,lot)=>
     <Button type="text" size="small" danger aria-label={'移除批次 '+lot.id} icon={<DeleteOutlined/>} onClick={()=>onRemove(lot.id)}/>})
-  return <Table aria-label="指定坯布库存" rowKey="id" size="small" columns={columns} dataSource={rows} pagination={false}
+  return <Table bordered aria-label="指定坯布库存" rowKey="id" size="small" columns={columns} dataSource={rows} pagination={false}
     scroll={{x:columns.reduce((total,col)=>total+col.width,0)}} locale={{emptyText:emptyText||'未指定坯布'}}/>
 }
 
@@ -36,8 +36,8 @@ export default function ReportSummary({report}) {
     <section><h3>报色信息</h3><SummaryFields entries={[['订单类型',report.orderType],['业务员',report.sales],['客户',report.client],['报单数量',measure(report.qty,report.qtyUnit)],['报单时间',report.reportedAt]]}/></section>
     <section><h3>坯布信息</h3><ReportLotTable rows={report.reportLots||[]}/></section>
     <section><h3>交付要求</h3><SummaryFields entries={[['成品门幅',report.finishedWidth],['成品克重',report.finishedWeight],['期望交期',report.clientDue],['缩率（%）',report.shrinkage],['文字缩率',report.shrinkageText],['尺码（cm）',report.finishedSize]]}/></section>
-    <section><h3>颜色信息</h3><Table size="small" rowKey="index" dataSource={colors} columns={columns} pagination={false} scroll={{x:900}}/></section>
-    {!!report.requirements?.length && <section><h3>加工要求</h3><Table size="small" pagination={false} rowKey="index"
+    <section><h3>颜色信息</h3><Table bordered size="small" rowKey="index" dataSource={colors} columns={columns} pagination={false} scroll={{x:900}}/></section>
+    {!!report.requirements?.length && <section><h3>加工要求</h3><Table bordered size="small" pagination={false} rowKey="index"
       dataSource={report.requirements.map((item,index)=>({...item,index}))} columns={[column('类别','category',120),column('要求指标','indicator',160),column('要求内容','content')]}/></section>}
   </div>
 }

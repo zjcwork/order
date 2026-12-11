@@ -3,7 +3,7 @@
 .trial-merged-information { display: grid; grid-template-columns: 600px minmax(0,1fr) minmax(0,1fr); padding: 0; border: 1px solid #dce3ef; border-radius: 7px; background: #fff; }
 .trial-information-column { min-width: 0; padding: 8px 10px; }
 .trial-information-column + .trial-information-column { border-left: 1px solid #e8ecf2; }
-.trial-information-column > h4 { margin: 0 0 5px; padding-left: 8px; border-left: 3px solid #657ae2; font-size: 13px; color: #293951; line-height: 20px; }
+.trial-information-column > h4 { margin: 0 0 5px; padding-left: 8px; border-left: 3px solid #2563eb; font-size: 13px; color: #293951; line-height: 20px; }
 .trial-merged-information .fiber-directions { grid-template-columns: minmax(0,1fr); max-width: 600px; margin: 0; }
 .trial-merged-information .fiber-direction-stage { display: grid; grid-template-columns: minmax(0,.85fr) minmax(0,1fr); gap: 8px; padding: 6px; align-items: center; }
 .trial-merged-information .fiber-preview-values { padding: 4px 6px; font-size: 12px; line-height: 18px; gap: 2px; }

@@ -330,7 +330,7 @@ function boardColumns(tab, {offset,now,busy,onCommand,inline,processReview}) {
   ]
 }
 
-export default function TrialCardBoard({orders,markForOrder,reviewSearchInfo,salesNames,busy:externalBusy,onCommand,onBatch,onInspect,onInspectBatch,tab='notice',onTabChange}) {
+export default function TrialCardBoard({orders,markForOrder,reviewSearchInfo,busy:externalBusy,onCommand,onBatch,onInspect,onInspectBatch,tab='notice',onTabChange}) {
   const [query,setQuery] = useState(()=>reviewSearchInfo ? defaultOrderQuery() : blankQuery)
   const [inputs,setInputs] = useState(query)
   const [page,setPage] = useState(1)
@@ -391,12 +391,11 @@ export default function TrialCardBoard({orders,markForOrder,reviewSearchInfo,sal
     if (key !== tab) {setSelection({tab:key,keys:[]}); setPage(1); onTabChange(key)}
   }
   const statusTabs=<OrderStatusFilter label={reviewSearchInfo?'工艺审核与带布状态':'带布卡状态'}
+    compact={!!reviewSearchInfo} caption={reviewSearchInfo?'状态':undefined}
     items={Object.entries(visibleTabs).map(([key,{name}])=>({key,name,count:filtered[key].length}))}
     value={tab} onChange={changeTab}/>
   return <>
-    {reviewSearchInfo ? <OrderSearch salesNames={salesNames} value={inputs}
-        customersForSales={sales=>[...new Set(orders.filter(order=>reviewSearchInfo.get(order.id)?.sales.includes(sales))
-          .map(order=>order.client).filter(Boolean))]}
+    {reviewSearchInfo ? <OrderSearch label="工艺审核查询" value={inputs}
         onChange={setInputs} onQuery={apply}
         onReset={()=>{setSampleType('全部');apply(emptyOrderQuery)}}>
       <SampleTypeFilter counts={samples.counts} value={sampleType} onChange={type=>{
@@ -426,7 +425,7 @@ export default function TrialCardBoard({orders,markForOrder,reviewSearchInfo,sal
         </div>}
       </header>
       {!reviewSearchInfo && statusTabs}
-      <div className="table-wrap"><Table key={tab} size={selectable?'small':'middle'} tableLayout="fixed" rowKey="key" columns={columns} dataSource={tableRows} rowSelection={rowSelection}
+      <div className="table-wrap"><Table bordered key={tab} size={selectable?'small':'middle'} tableLayout="fixed" rowKey="key" columns={columns} dataSource={tableRows} rowSelection={rowSelection}
         onRow={reviewSearchInfo ? row=>orderDetailRow(()=>onCommand('details',row.order),busy) : undefined}
         scroll={selectable || byColor ? {x:tableWidth+(selectable?selectionWidth:0)} : undefined}
         pagination={byColor ? false : {...pagination,showTotal:count=>'共 '+count+' 条'}}

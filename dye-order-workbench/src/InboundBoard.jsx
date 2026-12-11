@@ -134,7 +134,7 @@ export default function InboundBoard({ lots, customers, fabrics, busy, onFabric,
     <header className="panel-head"><div className="section-label"><span className="section-line"/><h2>白坯入库</h2><Tag color="blue" bordered={false}>可入库 {rows.filter(readyToStore).length}</Tag></div>
       <Button type="primary" icon={<PlusOutlined/>} aria-label="收货" disabled={busy} onClick={onNewReceipt}>收货</Button>
     </header>
-    <div className="table-wrap"><Table rowKey="id" columns={columns} dataSource={pageRows} size="middle" scroll={{x:columns.reduce((n,c)=>n+c.width,0)}}
+    <div className="table-wrap"><Table bordered rowKey="id" columns={columns} dataSource={pageRows} size="middle" scroll={{x:columns.reduce((n,c)=>n+c.width,0)}}
       locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={hasFilter?'没有符合条件的批次':'暂无待入库批次'}>
         <Button onClick={()=>hasFilter?apply(blankFilters):onReceive()}>{hasFilter?'清除筛选':'前往白坯收货'}</Button></Empty>}}
       pagination={{current:visiblePage,pageSize:size,total:rows.length,disabled:!!editing,showSizeChanger:true,pageSizeOptions:[10,20,50,100],showTotal:n=>'共 '+n+' 条批次',

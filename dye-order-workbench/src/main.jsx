@@ -17,7 +17,7 @@ import {amendConfirmedOrder} from './order-amendment'
 import OrderSearch from './OrderSearch'
 import OrderFabricCell from './OrderFabricCell'
 import OrderMarkCell from './OrderMarkCell'
-import SampleTypeFilter from './SampleTypeFilter'
+import {SampleTypeFilterMenu} from './SampleTypeFilter'
 import OrderStatusFilter from './OrderStatusFilter'
 import OrderManagement from './OrderManagement'
 import RecipeHistoryBoard from './RecipeHistoryBoard'
@@ -39,6 +39,7 @@ import {readLots,warehouseKey} from './warehouse'
 import './workflow.css'
 import './navigation.css'
 import './order-workspace.css'
+import './application-theme.css'
 
 dayjs.locale('zh-cn')
 const pages={...warehousePages,orders:'订单确认','order-management':'订单查询','color-review':'颜色审核',workflow:'工艺审核','trial-cards':'带布卡','recipe-history':'配方履历',clients:'客户档案',colors:'色样档案',history:'操作记录'}
@@ -127,6 +128,10 @@ function Workbench(){
   const applyQuery=next=>{setQuery(next);setInputs(next);setCurrent(1)}
   const clear=()=>{applyQuery(emptyOrderQuery);setSampleScope(null);setOrderSampleType('全部');setReviewSampleType('全部')}
   const changeTab=t=>{if(colorReview)setReviewTab(t);else setOrderTab(t);setCurrent(1)}
+  const changeSampleType=type=>{
+    if(colorReview) setReviewSampleType(type); else setOrderSampleType(type)
+    setCurrent(1)
+  }
   const showRelated=(status='待确认')=>{go('orders');clear();setOrderTab(status)}
   const relatedClient=name=>{showRelated(orders.find(order=>order.client===name)?.status);applyQuery({...emptyOrderQuery,client:name})}
   const relatedSample=sample=>{showRelated(orders.find(order=>orderHasSample(order,sample.key))?.status);applyQuery({...emptyOrderQuery,client:sample.client||undefined});setSampleScope(sample)}
@@ -266,6 +271,11 @@ function Workbench(){
   const cols=colorReview ? [...commonCols,bathColumn,
     ...labFields.map(field=>({
       key:field.key,title:field.title,width:field.width,
+      ...(field.key==='sampleType' && {
+        filtered:sampleTypeTab!=='全部',
+        filterDropdown:({close})=><SampleTypeFilterMenu counts={sampleCounts} value={sampleTypeTab}
+          onChange={type=>{changeSampleType(type);close()}}/>,
+      }),
       render:(_,row)=><LabColorControl field={field} row={row} orders={orders} busy={busy} onSave={saveLabField}/>,
     })),
     ...(reviewTab==='待审核'?[{
@@ -297,27 +307,28 @@ function Workbench(){
           onClick={()=>go(modulePages[title] || items[0][0])}>{title}</button>)}</nav>
       <div className="top-actions"><span className="header-role" aria-label="当前岗位">{workbenchActor.role}</span><CalendarOutlined/><span>{dayjs().format('YYYY年M月D日')}<span className="weekday">{dayjs().format('dddd')}</span></span><i/><Popover placement="bottomRight" trigger="click" open={notice} onOpenChange={setNotice} title="加急订单提醒" content={<div className="notice-list">{urgent.length?urgent.slice(0,5).map(o=><button key={o.id} onClick={()=>openOrder(o)}><span><b>{o.client}</b> · {o.fabric}<small>{o.id} · {o.factoryDue||o.due||'交期待补充'}</small></span><RightOutlined/></button>):'暂无待处理的加急订单'}</div>}><button className="notification" aria-label="订单提醒"><Badge dot={urgent.length>0} color="#7282ef"><BellOutlined/></Badge></button></Popover></div></header>
     <div className="main-shell">
-    <main className={showOrderList || processReview || page==='order-management' ? 'order-workspace' : undefined}>{heroInfo[page] && <section className="hero"><div className="hero-text"><div className="eyebrow"><i/>{heroInfo[page][0]}</div><h1>{pages[page]}</h1><p>{heroInfo[page][1]}</p></div><FabricArt/></section>}
-    {page==='recipe-history'?<RecipeHistoryBoard orders={orders} searchInfo={searchInfo}/>:page==='order-management'?<OrderManagement orders={orders} lots={lots} searchInfo={searchInfo}/>:showTrialBoard?<TrialCards key={page} orders={orders} reviewSearchInfo={processReview?searchInfo:undefined} salesNames={salesNames} markForOrder={order=>searchInfo.get(order.id)?.marks || []}
+    <main className={showOrderList?'order-workspace order-reference-layout':processReview || page==='order-management' ? 'order-workspace' : undefined}>{heroInfo[page] && <section className="hero"><div className="hero-text"><div className="eyebrow"><i/>{heroInfo[page][0]}</div><h1>{pages[page]}</h1><p>{heroInfo[page][1]}</p></div><FabricArt/></section>}
+    {page==='recipe-history'?<RecipeHistoryBoard orders={orders} searchInfo={searchInfo}/>:page==='order-management'?<OrderManagement orders={orders} lots={lots} searchInfo={searchInfo}/>:showTrialBoard?<TrialCards key={page} orders={orders} reviewSearchInfo={processReview?searchInfo:undefined} markForOrder={order=>searchInfo.get(order.id)?.marks || []}
       tab={boardTab} onTabChange={setBoardTab} busy={busy} onOpen={openOrder}
       onSave={saveTrial} onSaveBatch={saveTrialBatch} onLab={()=>go('color-review')}/>:warehousePages[page]?(lotState.error?<div role="alert">{lotState.error}</div>:<Warehouse key={page} page={page} go={go} lots={lots} orders={orders} onLots={updateLots} onOrders={setOrders} customers={[...new Set([...customerNames,...lots.map(l=>l.client).filter(Boolean)])]} actor={workbenchActor.name} api={api} onReport={lot=>setEditor({order:null,lot})}/>):showOrderList?<>
-      <OrderSearch value={inputs} onChange={setInputs} customers={customerNames} salesNames={salesNames} onReset={clear}
+      <OrderSearch value={inputs} onChange={setInputs} onReset={clear} salesNames={salesNames} customerNames={customerNames}
         onQuery={next=>{if(sampleScope && next.client!==query.client)setSampleScope(null);applyQuery(next)}}>
-        <SampleTypeFilter counts={sampleCounts} value={sampleTypeTab} onChange={type=>{
-          if(colorReview) setReviewSampleType(type); else setOrderSampleType(type)
-          setCurrent(1)
-        }}/>
       </OrderSearch>
       <Card className="list-card" styles={{body:{padding:0}}}><div className="panel-head order-list-header">
         <div className="section-label"><span className="section-line"/><h2>订单列表</h2></div>
-        <OrderStatusFilter label={colorReview?'按颜色审核状态筛选':'按订单状态筛选'} items={tabs} value={tab} onChange={changeTab}/>
+        <span className="toolbar-filter-label">状态</span>
+        <OrderStatusFilter compact label={colorReview?'按颜色审核状态筛选':'按订单状态筛选'} items={tabs} value={tab} onChange={changeTab}/>
+        {!colorReview && <div className="toolbar-sample-filter"><span className="toolbar-filter-label">打样</span>
+          <OrderStatusFilter compact label="按打样类型筛选" value={sampleTypeTab} onChange={changeSampleType}
+            items={Object.entries(sampleCounts).map(([key,count])=>({key,name:key==='不打不抄'?'不打样不抄样':key,count}))}/>
+        </div>}
         <div className="head-buttons"><Button type="primary" icon={<PlusOutlined/>} onClick={()=>setEditor({order:null})}>新建订单</Button></div>
       </div>
       {sampleScope&&<div className="sample-scope"><span>关联色样</span><Tag color="geekblue" closable onClose={()=>{setSampleScope(null);applyQuery({...query,client:undefined})}}>{[sampleScope.fabric,sampleScope.color,sampleScope.colorCode,sampleScope.client].filter(Boolean).join(' · ')}</Tag></div>}
-      <div className="table-wrap order-list-table"><Table rowKey="key" columns={cols} dataSource={listed} onRow={orderRow} pagination={false} size="middle" tableLayout="fixed" scroll={{x:cols.reduce((sum,col)=>sum+col.width,0)}} locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="没有符合条件的订单">{activeFilter&&<Button onClick={clear}>重置筛选</Button>}</Empty>}}/></div>
-      <footer className="list-footer"><span>共 <b>{filtered.length}</b> 笔订单</span><div className="pager"><Pagination size="small" current={visiblePage} total={filtered.length} pageSize={pageSize} onChange={setCurrent} showSizeChanger={false} showLessItems/><Select size="small" aria-label="每页订单数" value={pageSize} options={[6,12,24].map(n=>({value:n,label:n+' 条/页'}))} onChange={v=>{setPageSize(v);setCurrent(1)}}/></div></footer>
+      <div className="table-wrap order-list-table"><Table bordered rowKey="key" columns={[{title:'序号',key:'sequence',width:58,align:'center',onCell:orderCell,render:(_,{groupIndex})=>(visiblePage-1)*pageSize+groupIndex+1},...cols]} dataSource={listed} onRow={orderRow} pagination={false} size="small" tableLayout="fixed" scroll={{x:58+cols.reduce((sum,col)=>sum+col.width,0)}} locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="没有符合条件的订单">{activeFilter&&<Button onClick={clear}>重置筛选</Button>}</Empty>}}/></div>
+      <footer className="list-footer"><span>当前：{tab} / {sampleTypeTab==='不打不抄'?'不打样不抄样':sampleTypeTab}　共 <b>{filtered.length}</b> 笔订单 · 打样分类数量按色号统计</span><div className="pager"><Pagination size="small" current={visiblePage} total={filtered.length} pageSize={pageSize} onChange={setCurrent} showSizeChanger={false} showLessItems/><Select size="small" aria-label="每页订单数" value={pageSize} options={[6,10,12,24].map(n=>({value:n,label:n+' 条/页'}))} onChange={v=>{setPageSize(v);setCurrent(1)}}/></div></footer>
     </Card></>:page==='colors'?<ColorArchive orders={orders} onRelated={relatedSample}/>:<section className="list-card archive"><div className="panel-head"><div className="section-label"><span className="section-line"/><h2>{page==='clients'?'客户列表':'订单操作记录'}</h2></div><Input prefix={<SearchOutlined/>} allowClear value={archiveSearch} onChange={e=>setArchiveSearch(e.target.value)} placeholder={page==='history'?'搜索订单号或操作':'搜索客户名称'}/></div>
-      {page==='history'?<Table rowKey="key" pagination={{pageSize:10,showSizeChanger:false}} scroll={{x:580}} dataSource={orders.flatMap(o=>(o.history||[]).map((h,i)=>({...h,id:o.id,order:o,key:o.id+'-'+i}))).filter(h=>(h.id+h.action+eventDetail(h)).includes(archiveSearch)).sort((a,b)=>b.time.localeCompare(a.time))} columns={[{title:'操作时间',dataIndex:'time',render:t=>dayjs(t).format('YYYY-MM-DD HH:mm')},{title:'订单编号',dataIndex:'id',render:(id,r)=><button className="order-code" onClick={()=>openOrder(r.order)}>{id}</button>},{title:'操作内容',dataIndex:'action',render:(value,h)=><div className="cell-stack"><span>{value}</span>{eventDetail(h)&&<small className="log-detail">{eventDetail(h)}</small>}</div>},{title:'操作人',dataIndex:'by',render:(by,h)=><div className="cell-stack"><span>{by}</span><small>{h.department||'业务跟单员'}</small></div>}]}/>:<div className="catalog-grid">{customerNames.filter(name=>name.includes(archiveSearch)).map(name=>{
+      {page==='history'?<Table bordered rowKey="key" pagination={{pageSize:10,showSizeChanger:false}} scroll={{x:580}} dataSource={orders.flatMap(o=>(o.history||[]).map((h,i)=>({...h,id:o.id,order:o,key:o.id+'-'+i}))).filter(h=>(h.id+h.action+eventDetail(h)).includes(archiveSearch)).sort((a,b)=>b.time.localeCompare(a.time))} columns={[{title:'操作时间',dataIndex:'time',render:t=>dayjs(t).format('YYYY-MM-DD HH:mm')},{title:'订单编号',dataIndex:'id',render:(id,r)=><button className="order-code" onClick={()=>openOrder(r.order)}>{id}</button>},{title:'操作内容',dataIndex:'action',render:(value,h)=><div className="cell-stack"><span>{value}</span>{eventDetail(h)&&<small className="log-detail">{eventDetail(h)}</small>}</div>},{title:'操作人',dataIndex:'by',render:(by,h)=><div className="cell-stack"><span>{by}</span><small>{h.department||'业务跟单员'}</small></div>}]}/>:<div className="catalog-grid">{customerNames.filter(name=>name.includes(archiveSearch)).map(name=>{
         const arr=orders.filter(o=>o.client===name)
         return <button className="catalog-item" key={name} onClick={()=>relatedClient(name)}><Avatar shape="square">{name.slice(0,1)}</Avatar><div><strong>{name}</strong><small>待跟进 {arr.filter(o=>stageOf(o)!=='approved').length} 笔</small><span>{arr.length} 笔订单 <RightOutlined/></span></div></button>})}{!customerNames.some(n=>n.includes(archiveSearch))&&<Empty description="没有匹配的记录"/>}</div>}
     </section>}</main></div>
@@ -328,4 +339,4 @@ function Workbench(){
     <Modal open={help} title="订单工作台使用帮助" footer={<Button type="primary" onClick={()=>setHelp(false)}>知道了</Button>} onCancel={()=>setHelp(false)}><div className="help-content"><h3>1. 录入客户报单</h3><p>点击“新建订单”，选择订单类型、业务员和客户，指定已入库的坯布批次和用量。录入各色数量、交付和加工要求后，预览并提交。提交成功后，批次用量锁定，订单进入“待确认”。</p><h3>2. 核对并补充资料</h3><p>在订单列表点击“核对”或“补充”，可随时切换到“原始报单”对照。资料不齐时可以暂存。</p><h3>3. 确认订单</h3><p>补齐客户、数量和{checks.length} 组确认资料后，点击“确认订单”送化验室审核。</p><h3>4. 审色、带布与工艺审核</h3><p>生产科可在“颜色审核”核对颜色及染料类型，在“{pages.workflow}”办理带布及工艺审核。生产科可在工艺审核各状态下为同一订单开立多张带布卡，每张卡独立登记进度和验收结果。开卡时逐道填写工序名称和拟用工艺。带布执行人员在各工序点“登记”，填写进度、实际工艺。整卡进度按各道工序等权汇总。所有工序完成后登记带布结果。生产科在订单中逐行对照拟用与实际工艺，可筛选有差异的工序，通过或退回原卡复做。</p><p className="muted">工作台包含示例报单。修改保存在当前浏览器。</p></div></Modal>
   </div>
 }
-createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN} theme={{token:{colorPrimary:'#5264e8',colorText:'#273149',colorTextSecondary:'#68748a',colorBorder:'#dce1ea',borderRadius:6,controlHeight:34,fontSize:13,fontFamily:'Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif'},components:{Button:{primaryShadow:'none',defaultShadow:'none'},Table:{headerBg:'#f7f8fb',rowHoverBg:'#f8f9ff',borderColor:'#edf0f4'},Pagination:{itemActiveBg:'#eef0ff'}}}}><AntApp><Workbench/></AntApp></ConfigProvider>)
+createRoot(document.getElementById('root')).render(<ConfigProvider locale={zhCN} theme={{token:{colorPrimary:'#2563eb',colorText:'#334155',colorTextSecondary:'#6b778a',colorBorder:'#dce3ed',borderRadius:4,controlHeight:32,fontSize:13,fontFamily:'Inter, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", sans-serif'},components:{Button:{primaryShadow:'none',defaultShadow:'none'},Table:{headerBg:'#f3f6fa',rowHoverBg:'#f5f9ff',borderColor:'#edf0f5'},Pagination:{itemActiveBg:'#fff'}}}}><AntApp><Workbench/></AntApp></ConfigProvider>)

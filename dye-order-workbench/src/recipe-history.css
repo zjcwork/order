@@ -10,7 +10,7 @@
 .recipe-register-list .ant-table-cell { overflow-wrap: anywhere; }
 .recipe-list-count,.recipe-version-heading dt,.recipe-order-context dt { font-size: 12px; color: #64728b; }
 .recipe-code,.recipe-number,.recipe-drawer-code { font-variant-numeric: tabular-nums; letter-spacing: .025em; }
-.recipe-number { color: #4055c2; font-weight: 650; }
+.recipe-number { color: #2458c6; font-weight: 650; }
 .recipe-drawer-code { margin-left: 14px; font-size: 14px; color: #53627a; }
 .recipe-history-drawer .ant-drawer-body { padding: 20px 24px; }
 .recipe-detail-layout { display: grid; grid-template-columns: minmax(158px,215px) minmax(0,1fr); gap: 24px; align-items: start; }

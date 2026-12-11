@@ -88,7 +88,7 @@ export default function StockBoard({lots,balances,demo,busy,onDetail,onReturn,on
           <Button type="text" aria-label="列设置" title="列设置" icon={<SettingOutlined/>}/>
         </Popover>
       </div></header>
-      <div className="table-wrap"><Table rowKey={row=>row.lot.id} columns={visibleColumns} dataSource={rows} size={density}
+      <div className="table-wrap"><Table bordered rowKey={row=>row.lot.id} columns={visibleColumns} dataSource={rows} size={density}
         scroll={cards?undefined:{x:visibleColumns.reduce((sum,c)=>sum+c.width,0)}}
         pagination={{current,pageSize:size,total:rows.length,showSizeChanger:true,pageSizeOptions:[10,20,50,100],showTotal:n=>'共 '+n+' 个批次',
           onChange:(p,s)=>{setPage(s===size?p:1);setSize(s)}}}

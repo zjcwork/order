@@ -28,7 +28,7 @@ function ReceiptLines({lines,onBatch}) {
     {title:'收货数量',width:160,render:(_,l)=>receiptQuantity(l)},textCol('库位','location',85),textCol('包装方式','packaging',85),
     textCol('规格','spec',100),textCol('备注','note',120),
     {title:'入库状态',width:90,render:(_,l)=><Tag bordered={false} color={l.storedAt?'green':'default'}>{l.storedAt?'已入库':l.receiptStatus==='pending'?'待收货':'未入库'}</Tag>}]
-  return <Table size="small" rowKey="id" columns={columns} pagination={false} dataSource={lines} scroll={{x:985}}/>
+  return <Table bordered size="small" rowKey="id" columns={columns} pagination={false} dataSource={lines} scroll={{x:985}}/>
 }
 
 export default function ReceiptBoard({lots,onLots,onBatch,customers,salesNames,actor,api}) {
@@ -88,7 +88,7 @@ export default function ReceiptBoard({lots,onLots,onBatch,customers,salesNames,a
       <Button type="primary" icon={<PlusOutlined/>} onClick={()=>setEditor({rows:null})}>新增收货</Button></div></header>
     <nav className="order-tabs" aria-label="按收货状态筛选">{[['pending','待收货'],['received','已收货']].map(([key,title])=>
       <button key={key} className={key===tab?'chosen':''} aria-pressed={key===tab} onClick={()=>{setTab(key);setPage(1)}}>{title}<em>{matches.filter(r=>r.pending===(key==='pending')).length}</em></button>)}</nav>
-    <div className="table-wrap"><Table size="middle" rowKey="id" columns={cols} dataSource={rows} scroll={{x:1180}}
+    <div className="table-wrap"><Table bordered size="middle" rowKey="id" columns={cols} dataSource={rows} scroll={{x:1180}}
       pagination={{current,pageSize:size,total:rows.length,showSizeChanger:true,showQuickJumper:true,pageSizeOptions:[10,20,50],showTotal:n=>'共 '+n+' 张收货单',
         onChange:(p,s)=>{setPage(s===size?p:1);setSize(s)}}}
       locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={filter.term||filter.range||filter.type?'没有符合条件的收货单':tab==='pending'?'暂无待收货单':'暂无已收货单'}/>}}/></div>

@@ -10,7 +10,7 @@ import {pendingProcessReview} from './order-management'
 import TrialIssueDialog from './TrialIssueDialog'
 import TrialIssuePrintDialog from './TrialIssuePrintDialog'
 
-export default function TrialCards({orders, markForOrder, reviewSearchInfo, salesNames, tab, onTabChange, busy, onOpen, onSave, onSaveBatch, onLab}) {
+export default function TrialCards({orders, markForOrder, reviewSearchInfo, tab, onTabChange, busy, onOpen, onSave, onSaveBatch, onLab}) {
   const [dialog,setDialog] = useState(null)
   const [printOrder,setPrintOrder] = useState(null)
   const candidates = orders.filter(order => stageOf(order)==='issue' && !order.trialNotice?.quantity)
@@ -69,7 +69,7 @@ export default function TrialCards({orders, markForOrder, reviewSearchInfo, sale
   }
   const props = {busy,order,record,onCancel:close,onSubmit:fields=>save(action,order,fields)}
   return <>
-    <TrialCardBoard orders={orders} markForOrder={markForOrder} reviewSearchInfo={reviewSearchInfo} salesNames={salesNames} tab={tab} onTabChange={onTabChange}
+    <TrialCardBoard orders={orders} markForOrder={markForOrder} reviewSearchInfo={reviewSearchInfo} tab={tab} onTabChange={onTabChange}
       onInspect={(order,fields)=>save('inspect',order,fields)} onInspectBatch={async(rows,fields)=>{
         if(!await onSaveBatch('inspect',rows,fields))return false
         onTabChange('confirm')

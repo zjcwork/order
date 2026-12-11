@@ -47,7 +47,7 @@ function CardProgressTable({cards,trial=false}) {
     {title:trial?'状态 / 是否超时':'流程卡状态',key:'status',render:(_,card)=><CardStatus card={card} trial={trial}/>},
     {title:'责任人',dataIndex:'owner',render:value=>value || '—'},
   ]
-  return <Table aria-label={trial?'带布进度':'色号流程卡进度'} size="small" rowKey="key" columns={columns}
+  return <Table bordered aria-label={trial?'带布进度':'色号流程卡进度'} size="small" rowKey="key" columns={columns}
     dataSource={cards} pagination={false} scroll={{x:trial?880:760}} locale={{emptyText:'暂无流程卡'}}/>
 }
 

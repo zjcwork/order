@@ -10,8 +10,8 @@
 .wo-card-scroll { max-height: 570px; overflow: auto; }
 .wo-card-scroll thead { position: sticky; top: 0; z-index: 1; }
 .wo-cards .ant-table-row { cursor: pointer; }
-.wo-cards .wo-selected > td, .wo-cards .wo-selected:hover > td { background: #edf0ff !important; }
-.wo-cards .wo-selected > td:first-child { box-shadow: inset 3px 0 #5264e8; }
+.wo-cards .wo-selected > td, .wo-cards .wo-selected:hover > td { background: #eff5ff !important; }
+.wo-cards .wo-selected > td:first-child { box-shadow: inset 3px 0 #2563eb; }
 .wo-grid .order-code { max-width: 100%; text-align: left; white-space: normal; overflow-wrap: anywhere; }
 .wo-cards .order-code small { display: block; color: #768198; font-weight: 400; }
 .wo-detail { display: flex; flex-direction: column; min-height: min(700px, 72vh); }

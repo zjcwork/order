@@ -9,9 +9,6 @@
 .managed-stage { display:grid; justify-items:start; gap:3px; }
 .managed-stage .ant-tag { margin:0; }
 .managed-stage small { color:#657189; font-size:11px; line-height:1.4; }
-.managed-vats { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); text-align:center; font-variant-numeric:tabular-nums; }
-.managed-vat-heading { text-align:center; }
-.managed-vat-heading .managed-vats { margin-top:2px; color:#657189; font-size:11px; font-weight:normal; }
 .order-management-drawer .ant-drawer-content-wrapper { max-width:100vw; }
 .order-management-drawer .ant-drawer-body { padding:0 24px 20px; }
 .managed-review-form .confirmation-sheet { container:managed-review / inline-size; }
@@ -19,7 +16,7 @@
   .managed-review-form .requirement-cards { grid-template-columns:minmax(0,1fr); }
 }
 .order-management-drawer .managed-progress-heading {
-  margin:18px 0 9px; padding-left:9px; border-left:3px solid #596be7; line-height:20px;
+  margin:18px 0 9px; padding-left:9px; border-left:3px solid #2563eb; line-height:20px;
 }
 .managed-card-number,.managed-card-date,.managed-time-progress { font-variant-numeric:tabular-nums; white-space:nowrap; }
 .managed-card-number .ant-tag { margin-inline:6px 0; }

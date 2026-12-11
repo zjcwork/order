@@ -91,11 +91,9 @@ export default function OrderManagement({orders,lots,searchInfo}) {
     {title:'订单状态',dataIndex:'orderStatus',width:88,onCell:sharedOrderCell},
     {title:'带布进度',key:'trial',width:157,onCell:sharedOrderCell,render:(_,row)=><ProgressCell progress={row.tracking.trial}/>},
     {title:'打样进度',key:'sampling',width:100,render:(_,row)=><ProgressCell progress={row.sampling}/>},
-    {title:<div className="managed-vat-heading">量产进度（缸）
-      <div className="managed-vats">{vatStages.map(([key,label])=><span key={key}>{label}</span>)}</div>
-    </div>,key:'production',width:145,render:(_,{production})=><div className="managed-vats">
-      {vatStages.map(([key,label])=><span key={key} title={label+' '+production[key]+' 缸'}>{production[key]}</span>)}
-    </div>},
+    ...vatStages.map(([key,label])=>({
+      title:label,key:'production-'+key,dataIndex:['production',key],width:65,align:'center',
+    })),
     {title:'交货日期',width:110,onCell:sharedOrderCell,render:(_,{order})=>order.factoryDue || order.due || '—'},
   ]
   return <>
@@ -109,12 +107,12 @@ export default function OrderManagement({orders,lots,searchInfo}) {
         <Select allowClear aria-label="流程状态" placeholder="全部流程状态" value={inputs.stage}
           options={stages.map(label=>({value:label,label}))} onChange={stage=>setInputs({...inputs,stage})}/>
       </label>
-      <div className="query-actions"><Button type="primary" htmlType="submit">查询</Button><Button onClick={resetSearch}>重置</Button></div>
+      <div className="query-actions"><Button onClick={resetSearch}>重置</Button><Button type="primary" htmlType="submit">查询</Button></div>
     </Form>
     <Card className="list-card order-management" styles={{body:{padding:0}}}>
       <div className="panel-head"><div className="section-label"><span className="section-line"/><h2>订单查询</h2></div></div>
       <div className="table-wrap order-list-table">
-        <Table size="middle" rowKey="key" columns={columns} dataSource={colorRows} tableLayout="fixed"
+        <Table bordered size="middle" rowKey="key" columns={columns} dataSource={colorRows} tableLayout="fixed"
           scroll={{x:columns.reduce((width,column)=>width+column.width,0)}} locale={{emptyText:empty('没有符合条件的订单')}} pagination={false}/>
       </div>
       <footer className="list-footer"><span>共 <b>{filtered.length}</b> 笔订单</span>

@@ -27,7 +27,7 @@ function RecipeMaterials({version}) {
   return <div className="recipe-stages">{version.stages.map((stage,index)=><section className="recipe-stage" key={index}>
     <header><h4><small>阶段 {index+1}</small>{stage.processName || '工艺未登记'}</h4>
       <span>工艺代码 <b>{shown(stage.processCode)}</b></span><span>pH <b>{shown(stage.ph)}</b></span></header>
-    <Table size="small" rowKey="key" pagination={false} columns={materialColumns} dataSource={materialRows(stage)}
+    <Table bordered size="small" rowKey="key" pagination={false} columns={materialColumns} dataSource={materialRows(stage)}
       aria-label={'阶段 '+(index+1)+' 用料'} scroll={{x:525}}/>
   </section>)}</div>
 }
@@ -38,7 +38,7 @@ function RecipeChanges({version,previous}) {
     column('原值 · '+(previous?.label || '上一版'),'before',140),
     column('现值 · '+version.label,'after',140,value=><strong className="recipe-new-value">{shown(value)}</strong>)]
   return <div className="recipe-changes">
-    {changes.length>0 ? <Table size="small" rowKey="key" pagination={false} columns={columns} dataSource={changes} scroll={{x:545}}/> :
+    {changes.length>0 ? <Table bordered size="small" rowKey="key" pagination={false} columns={columns} dataSource={changes} scroll={{x:545}}/> :
       <p className="recipe-empty-note">{!previous?'没有更早的已登记版本':!previous.stages.length || !version.stages.length?
         '用料明细未齐，暂无法对比两个版本':'与 '+previous.label+' 的配方明细一致'}</p>}
     {version.changes.length>0 && <ul className="recipe-change-log">{version.changes.map(change=><li key={change.key}>
@@ -93,7 +93,7 @@ export default function RecipeVersionDetail({group}) {
       <OrderContext key={version.key} contexts={version.contexts}/>
       <Tabs activeKey={tab} onChange={setTab} items={[
         {key:'materials',label:'配方明细',children:<RecipeMaterials version={version}/>},
-        {key:'uses',label:'使用记录（'+version.uses.length+'）',children:<Table size="small" rowKey="key"
+        {key:'uses',label:'使用记录（'+version.uses.length+'）',children:<Table bordered size="small" rowKey="key"
           pagination={version.uses.length>10?{pageSize:10,showSizeChanger:false}:false} columns={usageColumns}
           dataSource={version.uses} scroll={{x:935}} locale={{emptyText:empty('此版本暂无流程卡使用记录')}}/>},
         {key:'changes',label:'变更记录',children:<RecipeChanges version={version} previous={previous}/>},

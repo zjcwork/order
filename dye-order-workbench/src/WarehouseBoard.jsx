@@ -211,7 +211,7 @@ function WarehousePage({page,go,lots:allLots,orders,onLots,onOrders,customers,ac
         <Select aria-label="仓库筛选条件" className="client-select" allowClear placeholder="在库天数" options={options(opts)} value={filter} onChange={setFilter}/>
         <DatePicker.RangePicker aria-label="查询日期" value={range} onChange={setRange}/>{filtered&&<Button type="link" onClick={reset}>重置</Button>}
       </div>
-      <div className="table-wrap"><Table rowKey="id" columns={stockCols} size="middle" dataSource={rows} scroll={{x:stockCols.reduce((total,c)=>total+c.width,0)}} pagination={{pageSize:10,showSizeChanger:false,hideOnSinglePage:true}}
+      <div className="table-wrap"><Table bordered rowKey="id" columns={stockCols} size="middle" dataSource={rows} scroll={{x:stockCols.reduce((total,c)=>total+c.width,0)}} pagination={{pageSize:10,showSizeChanger:false,hideOnSinglePage:true}}
         locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={filtered?'没有符合条件的记录':'暂无已入库的白坯'}>
           {filtered?<Button onClick={reset}>清除筛选</Button>:<Button onClick={()=>go('inbound')}>前往白坯入库</Button>}
         </Empty>}}/></div>
@@ -222,6 +222,6 @@ function WarehousePage({page,go,lots:allLots,orders,onLots,onOrders,customers,ac
     {detail&&byId.has(detail)&&(page==='stock'
       ? <StockDetail lot={byId.get(detail)} orders={orders} onClose={()=>setDetail(null)}/>
       : <Detail lot={byId.get(detail)} orders={orders} onClose={()=>setDetail(null)}/>)}
-    <Drawer title="退仓历史" width={680} open={history} onClose={()=>setHistory(false)}><Table size="small" rowKey="id" dataSource={returns} scroll={{x:610}} columns={[field('坯布批次','batch',145),{title:'退仓数量',render:(_,r)=>r.quantity+' '+r.unit},field('原因','reason'),field('经办人','by',80),dateCol('退仓时间','at')]} locale={{emptyText:'暂无退仓记录'}}/></Drawer>
+    <Drawer title="退仓历史" width={680} open={history} onClose={()=>setHistory(false)}><Table bordered size="small" rowKey="id" dataSource={returns} scroll={{x:610}} columns={[field('坯布批次','batch',145),{title:'退仓数量',render:(_,r)=>r.quantity+' '+r.unit},field('原因','reason'),field('经办人','by',80),dateCol('退仓时间','at')]} locale={{emptyText:'暂无退仓记录'}}/></Drawer>
   </>
 }

@@ -14,6 +14,6 @@ export default function OrderChangeHistory({history=[]}) {
           <strong>{change.label}</strong> {change.before || '未填写'} → {change.after || '未填写'}
         </li>)}</ul> : entry.operation || '未记录'},
   ]
-  return <Table size="small" columns={columns} dataSource={records} pagination={false} scroll={{x:720}}
+  return <Table bordered size="small" columns={columns} dataSource={records} pagination={false} scroll={{x:720}}
     locale={{emptyText:'暂无变更记录'}}/>
 }

@@ -124,7 +124,7 @@ export default function ReceiptQuery({lots, onClose}) {
       <span aria-live="polite">共 <b>{rows.length}</b> 条收货明细</span>
       <Button icon={<PrinterOutlined/>} onClick={print} disabled={!rows.length}>打印</Button>
     </div>
-    <Table size="small" rowKey="id" columns={columns} dataSource={rows} scroll={{x: tableWidth}}
+    <Table bordered size="small" rowKey="id" columns={columns} dataSource={rows} scroll={{x: tableWidth}}
       pagination={{current:Math.min(page,Math.max(1,Math.ceil(rows.length/pageSize))),pageSize,showSizeChanger:true,showQuickJumper:true,
         pageSizeOptions:[10,20,50],onChange:(next,size)=>{setPage(size===pageSize?next:1);setPageSize(size)}}}
       locale={{emptyText: <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="没有符合条件的收货明细"/>}}/>

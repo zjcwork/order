@@ -31,7 +31,7 @@ export default function StockDetail({lot,orders,onClose}) {
     {[['坯布信息',fabric],['库存信息',stock]].map(([heading,fields])=>
       <section key={heading}><h3>{heading}</h3><Descriptions size="small" column={{xs:1,sm:2,md:3}}
         items={fields.map(([label,value])=>({key:label,label,children:value || '—'}))}/></section>)}
-    <section><h3>库存变动明细</h3><Table size="small" rowKey="sequence" columns={columns}
+    <section><h3>库存变动明细</h3><Table bordered size="small" rowKey="sequence" columns={columns}
       dataSource={movements} pagination={false} scroll={{x:680}}/></section>
   </Modal>
 }

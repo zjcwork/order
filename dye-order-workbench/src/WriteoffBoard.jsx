@@ -21,7 +21,7 @@ function CardLookup({cards,onSelect,onClose}) {
   return <Modal className="wo-lookup-dialog" title="工卡查询" open onCancel={onClose} footer={null} width={720}>
     <Input className="wo-lookup" allowClear autoFocus aria-label="查找工卡" placeholder="输入流程卡号、订字或订单号"
       prefix={<SearchOutlined/>} value={term} onChange={event=>setTerm(event.target.value)}/>
-    <Table size="small" tableLayout="fixed" rowKey="key" dataSource={results} pagination={{pageSize:8,hideOnSinglePage:true,showSizeChanger:false}}
+    <Table bordered size="small" tableLayout="fixed" rowKey="key" dataSource={results} pagination={{pageSize:8,hideOnSinglePage:true,showSizeChanger:false}}
       locale={{emptyText:empty('没有匹配的流程卡')}} columns={[
         {title:'流程卡号',render:(_,card)=>card.number || '待登记'},
         {title:'订单号',render:(_,card)=>card.order.id},{title:'订字',dataIndex:'mark'},
@@ -96,7 +96,7 @@ function SettlementDetail({card,settled,busy,onSave,onBatch,demo}) {
     <div className="wo-section"><h3>销账明细</h3>
       {card && !settled && !card.number && <label className="wo-card-input">流程卡号<Input aria-label="登记流程卡号" placeholder="输入流程卡号"
         maxLength={80} value={cardNumber} disabled={busy} onChange={event=>setCardNumber(event.target.value)}/></label>}
-      <Table {...compact} rowKey={lotKey} columns={labelledColumns(details)} dataSource={selectedRows}
+      <Table bordered {...compact} rowKey={lotKey} columns={labelledColumns(details)} dataSource={selectedRows}
         locale={{emptyText:empty(settled?'暂无销账明细':'选择上方批次后填写实配数量')}}/></div>
     {error && <Alert className="wo-error" role="alert" type="error" showIcon message={error}/>}
     {!settled && <footer className="wo-save"><Button type="primary" loading={busy} disabled={!selectedRows.length} onClick={submit}>保存销账</Button></footer>}
@@ -145,7 +145,7 @@ export default function WriteoffBoard({orders,lots,busy,onSave,onBatch,onStock,d
       <nav className="order-tabs" aria-label="销账状态">{[false,true].map(done=><button key={String(done)} disabled={busy}
         className={done===settled?'chosen':''} aria-pressed={done===settled} onClick={()=>setSettled(done)}>
         {done?'已销账':'待销账'}<em>{matched.filter(card=>card.settled===done).length}</em></button>)}</nav>
-      <div className="wo-card-scroll"><Table {...compact} rowKey="key" columns={columns} dataSource={visible}
+      <div className="wo-card-scroll"><Table bordered {...compact} rowKey="key" columns={columns} dataSource={visible}
         onRow={card=>({onClick:()=>{if(!busy)setSelected(card.key)}})} rowClassName={card=>active?.key===card.key?'wo-selected':''}
         locale={{emptyText:<Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={cards.length?'没有符合条件的流程卡':'暂无报单领布记录'}>
           {!cards.length && <Button size="small" onClick={onStock}>查看白坯库存</Button>}</Empty>}}/></div>

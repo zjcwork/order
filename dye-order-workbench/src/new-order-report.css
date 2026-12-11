@@ -7,7 +7,7 @@
 .report-section,.report-summary>section{min-width:0;padding:14px 16px;border:1px solid #dfe5ef;border-radius:8px;background:white}
 .report-section>header,.report-actions{display:flex;align-items:center;gap:10px}
 .report-section>header{justify-content:space-between;margin-bottom:12px}
-.report-section h3,.report-summary h3{font-size:14px;color:#2d3b58;font-weight:650;margin:0 0 12px;border-left:3px solid #6476de;padding-left:8px}
+.report-section h3,.report-summary h3{font-size:14px;color:#2d3b58;font-weight:650;margin:0 0 12px;border-left:3px solid #2563eb;padding-left:8px}
 .report-section>header h3{margin:0}
 .report-header-fields,.report-delivery-grid{display:grid;gap:10px 20px;align-items:start}
 .report-header-fields{grid-template-columns:minmax(330px,1.6fr) repeat(2,minmax(140px,1fr))}

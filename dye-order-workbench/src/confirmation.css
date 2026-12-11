@@ -42,7 +42,7 @@
 .requirement-card,.requirement-panel{min-width:0;border:1px solid #dce3ef;border-radius:8px;background:#fff}
 .requirement-card{padding:12px 14px 15px}
 .requirement-card>header{display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:26px;margin-bottom:10px}
-.requirement-card>header h4{border-left:3px solid #657ae2;margin:0;padding-left:8px;font-size:14px;color:#293951}
+.requirement-card>header h4{border-left:3px solid #2563eb;margin:0;padding-left:8px;font-size:14px;color:#293951}
 .requirement-card>header button{display:inline-flex;align-items:center;gap:5px;background:transparent;border:0;padding:3px 5px;color:#4b63c9;font-size:12px;border-radius:4px}
 .requirement-card>dl,.finished-requirement-section>dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px 16px;margin:0}
 .requirement-card .fiber-directions{margin:0}
@@ -97,6 +97,7 @@
 
 
 .order-form .confirmation-section-title{margin:0 0 10px;color:#2f3c57;font-size:15px;font-weight:650}
+.order-form .confirmation-section-title::before{content:"";width:3px;height:14px;flex:none;border-radius:2px;background:var(--primary,#2563eb)}
 .order-form .check-panel-title .confirmation-section-title{margin:0}
 .confirmation-sheet [data-check-group]{scroll-margin-top:10px}
 .requirement-card.expanded{grid-column:1/-1}

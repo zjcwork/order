@@ -1,0 +1,146 @@
+@media screen {
+  :root {
+    --primary: #2563eb;
+    --app-text: #334155;
+    --app-muted: #6b778a;
+    --app-border: #e5eaf1;
+    --app-surface: #fafbfd;
+    --app-selected: #eff5ff;
+  }
+  .workspace-layout { background: #f6f8fb; color: var(--app-text); }
+  .workspace-layout .main-shell main:not(.order-workspace) { padding: 10px 12px 16px; max-width: none; }
+  .workspace-layout .list-card { border-color: var(--app-border); border-radius: 5px; box-shadow: none; }
+  .workspace-layout .panel-head { min-height: 46px; padding: 8px 14px; gap: 10px; }
+  .workspace-layout .section-label h2 { font-size: 14px; color: #26364d; font-weight: 600; letter-spacing: 0; }
+  .workspace-layout .section-line { background: var(--primary); height: 14px; border-radius: 2px; }
+  .workspace-layout .head-buttons .ant-btn-primary { background: var(--primary); }
+  .workspace-layout .head-buttons .ant-btn-primary:hover { background: #3b76f1; }
+  .workspace-layout .order-search,
+  .workspace-layout .filter-row:is(.receipt-list-search,.inbound-list-search,.board-search-panel) {
+    padding: 10px 12px;
+    gap: 10px 14px;
+    border: 1px solid var(--app-border);
+    border-radius: 5px;
+    box-shadow: none;
+    background: var(--app-surface);
+  }
+  .workspace-layout .order-search .query-field > span:first-child { color: #526177; font-size: 13px; }
+  .workspace-layout .query-actions { gap: 8px; }
+  .workspace-layout .stock-search,
+  .workspace-layout .recipe-query,
+  .workspace-layout .trial-card-search,
+  .workspace-layout .wo-query { margin-bottom: 10px; }
+  .workspace-layout .table-wrap .ant-table { border-top-color: var(--app-border); }
+  .workspace-layout .table-wrap .ant-table-thead > tr > th {
+    background: #f3f6fa;
+    color: #4c5e76;
+    font-weight: 550;
+    font-size: 12px;
+    padding: 9px 10px !important;
+    border-color: var(--app-border);
+  }
+  .workspace-layout .table-wrap .ant-table-tbody > tr > td {
+    color: var(--app-text);
+    font-size: 13px;
+    border-color: #edf0f5;
+  }
+  .workspace-layout .table-wrap .ant-table:not(.ant-table-small) .ant-table-tbody > tr > td { padding: 9px 10px !important; }
+  .workspace-layout .order-reference-layout .table-wrap .ant-table-tbody > tr > td { padding: 7px 10px !important; }
+  .workspace-layout .table-wrap .ant-table-thead > tr > th:first-child,
+  .workspace-layout .table-wrap .ant-table-tbody > tr > td:first-child { padding-left: 12px !important; }
+  .workspace-layout .table-wrap .ant-table-tbody > tr.ant-table-row:hover > td { background: #f5f9ff; }
+  .workspace-layout .table-wrap .ant-table-tbody > tr.ant-table-row-selected > td { background: #eff5ff; }
+  .workspace-layout .table-wrap :is(.ant-tag-blue,.ant-tag-processing) { color: #175cb2; }
+  .workspace-layout .table-wrap .ant-tag-green { color: #327525; }
+  .workspace-layout .table-wrap .ant-tag-gold { color: #875b09; }
+  .workspace-layout .table-wrap .ant-tag-cyan { color: #176d75; }
+  .workspace-layout .table-wrap .ant-tag-purple { color: #68449a; }
+  .workspace-layout .table-wrap .ant-tag-volcano { color: #a53b1b; }
+  .workspace-layout .main-shell main :is(form.order-search,form.filter-row):has(+ .list-card:not(.stock-expanded)),
+  .workspace-layout .wo-page > .wo-query {
+    margin-block: 0;
+    border-radius: 5px 5px 0 0;
+    border: 1px solid var(--app-border);
+  }
+  .workspace-layout .main-shell main :is(form.order-search,form.filter-row) + .list-card:not(.stock-expanded) {
+    margin-top: 0;
+    border: 1px solid var(--app-border);
+    border-top: 0;
+    border-radius: 0 0 5px 5px;
+  }
+  .workspace-layout .wo-page > .wo-query + .wo-grid {
+    margin-top: 0;
+    padding: 10px;
+    border: 1px solid var(--app-border);
+    border-top: 0;
+    border-radius: 0 0 5px 5px;
+    background: #fff;
+  }
+  .workspace-layout :is(.recipe-register-list,.archive) .ant-table-thead > tr > th { font-size: 12px; padding: 9px 12px; }
+  .workspace-layout :is(.recipe-register-list,.archive) .ant-table-tbody > tr > td { font-size: 13px; padding: 10px 12px; }
+  .workspace-layout .list-footer { background: var(--app-surface); color: var(--app-muted); border-color: var(--app-border); padding: 9px 14px; }
+  .workspace-layout .list-footer .ant-pagination-item-active { border-color: #a9c1f4; }
+  .workspace-layout .order-tabs { border-color: var(--app-border); gap: 22px; }
+  .workspace-layout .order-tabs button { color: #64748b; }
+  .workspace-layout .order-tabs button.chosen { color: #2458c6; }
+  .workspace-layout .order-tabs button.chosen::after { background: var(--primary); }
+  .workspace-layout .order-tabs .chosen em { background: #eff5ff; color: #2458c6; }
+  .workspace-layout .order-code,
+  .workspace-layout .action-link,
+  .workspace-layout .clear,
+  .workspace-layout .recipe-number { color: #2458c6; }
+  .workspace-layout .cell-stack > small,
+  .workspace-layout .muted { color: var(--app-muted); }
+  .workspace-layout .wh-nav { gap: 10px; margin: 10px 0; }
+  .workspace-layout .wh-nav button { padding: 12px 14px; border-color: var(--app-border); border-radius: 5px; }
+  .workspace-layout .wh-nav button.current { background: #eff5ff; color: #2458c6; border-color: #bdd0f5; box-shadow: none; }
+  .workspace-layout .wh-nav .anticon { border-radius: 5px; background: #f3f6fa; color: #64748b; }
+  .workspace-layout .wh-nav .current .anticon { background: #e5eeff; color: #2458c6; }
+  .workspace-layout .wo-cards .wo-selected > td { background: #eff5ff !important; }
+  .workspace-layout .wo-cards .wo-selected > td:first-child { box-shadow: inset 3px 0 var(--primary); }
+  .workspace-layout .wo-grid { gap: 10px; margin-top: 10px; }
+  .workspace-layout .hero { height: auto; min-height: 72px; background: white; border: 1px solid var(--app-border); border-radius: 5px; box-shadow: none; margin-bottom: 10px; }
+  .workspace-layout .hero-text { padding: 14px 16px; }
+  .workspace-layout .hero h1 { font-size: 18px; color: #26364d; margin: 0; }
+  .workspace-layout .hero p { margin: 5px 0 0; color: var(--app-muted); font-size: 13px; }
+  .workspace-layout .hero :is(.eyebrow,.fabric-art) { display: none; }
+  .workspace-layout .archive .catalog-item { border-color: var(--app-border); border-radius: 5px; }
+  .workspace-layout .archive .catalog-item:hover { background: #f5f9ff; border-color: #bdd0f5; }
+  .ant-modal .ant-modal-content { border-radius: 7px; box-shadow: 0 16px 56px #17243c26; }
+  .ant-modal .ant-modal-title,
+  .ant-drawer .ant-drawer-title { color: #26364d; font-size: 15px; font-weight: 600; }
+  .ant-drawer .ant-drawer-header { border-bottom-color: var(--app-border); padding: 14px 18px; }
+  .ant-drawer .ant-drawer-footer { border-top-color: var(--app-border); background: #fafbfd; padding: 10px 16px; }
+  :is(.ant-modal,.ant-drawer) .ant-table-thead > tr > th { background: #f3f6fa; color: #4c5e76; font-weight: 550; border-color: var(--app-border); }
+  :is(.ant-modal,.ant-drawer) .ant-table-tbody > tr > td { border-color: #edf0f5; }
+  :is(.ant-modal,.ant-drawer) :is(.requirement-card,.wh-line,.wh-allocation,.recipe-stage,.recipe-version-rail,.receipt-query-filters) { border-color: var(--app-border); border-radius: 5px; }
+  :is(.ant-modal,.ant-drawer) :is(.wh-facts,.drawer-summary,.recipe-version-rail,.receipt-query-filters,.recipe-stage header) { background: var(--app-surface); }
+  :is(.ant-modal,.ant-drawer) :is(.report-section h3,.report-summary h3,.requirement-card > header h4) { border-left-color: var(--primary); }
+  :is(.ant-modal,.ant-drawer) .recipe-version-rail button[aria-pressed="true"] { background: var(--app-selected); border-color: #bdd0f5; box-shadow: inset 3px 0 #2563eb; }
+  :is(.ant-modal,.ant-drawer) :is(.report-history-table,.report-colors-table,.report-processing-table,.trial-planner-grid,.managed-card-table) th { background: #f3f6fa; color: #4c5e76; }
+  :is(.ant-modal,.ant-drawer) :is(.report-history-table,.report-colors-table,.report-processing-table,.trial-planner-grid,.managed-card-table) :is(th,td) { border-color: #e1e7ef; }
+  .workspace-layout button:focus-visible { outline: 2px solid var(--primary); outline-offset: 2px; }
+  :is(.workspace-layout,.ant-modal,.ant-drawer) .ant-table-bordered > .ant-table-container {
+    border-color: #d7e0eb;
+  }
+  :is(.workspace-layout,.ant-modal,.ant-drawer) .ant-table-bordered .ant-table-thead > tr > th,
+  :is(.workspace-layout,.ant-modal,.ant-drawer) .ant-table-bordered .ant-table-tbody > tr > td {
+    border-color: #d7e0eb;
+  }
+  :is(.workspace-layout,.ant-modal,.ant-drawer) .ant-table-bordered .ant-table-tbody > tr:last-child > td {
+    border-bottom: 1px solid #d7e0eb;
+  }
+  :is(.workspace-layout,.ant-modal,.ant-drawer) :is(.receipt-entry-table,.trial-planner-grid,.trial-batch-confirm-table,.report-history-table,.report-colors-table,.report-processing-table,.managed-card-table) {
+    border-collapse: collapse;
+  }
+  :is(.workspace-layout,.ant-modal,.ant-drawer) :is(.receipt-entry-table,.trial-planner-grid,.trial-batch-confirm-table,.report-history-table,.report-colors-table,.report-processing-table,.managed-card-table) :is(th,td) {
+    border: 1px solid #d7e0eb;
+  }
+  .workspace-layout .stock-cards .ant-table-bordered .ant-table-tbody > tr > td { border: 0; }
+  @media (max-width: 700px) {
+    .workspace-layout .main-shell main:not(.order-workspace) { padding: 8px; }
+    .workspace-layout .order-search { gap: 10px; padding: 10px; }
+    .workspace-layout .panel-head { flex-wrap: wrap; }
+    .workspace-layout .wh-nav { gap: 8px; }
+  }
+}

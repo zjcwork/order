@@ -6,7 +6,7 @@
 .color-palette-card strong,.color-palette-card small {display:block;line-height:1.5;overflow-wrap:anywhere}
 .color-palette-card strong {font-weight:600;font-size:13px}
 .color-palette-card small {font-size:12px;color:#67748a}
-.color-palette-card:hover,.color-palette-card[aria-pressed=true] {border-color:#5264e8;background:#f4f6ff}
-.color-palette-card:focus-visible {outline:2px solid #5264e8;outline-offset:1px}
+.color-palette-card:hover,.color-palette-card[aria-pressed=true] {border-color:#2563eb;background:#f5f9ff}
+.color-palette-card:focus-visible {outline:2px solid #2563eb;outline-offset:1px}
 @media(max-width:720px){.color-palette-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:480px){.color-palette-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}

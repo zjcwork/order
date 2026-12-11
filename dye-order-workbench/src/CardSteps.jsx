@@ -107,7 +107,7 @@ export function StepComparison({card, review, stage, onAct, busy}) {
   return <div className="step-comparison">
     <div className="step-plan-heading"><h4>{isReview?'工序工艺对照':'工序执行明细'}</h4><span>已完成 {steps.filter(s=>s.percent===100).length} / {steps.length} 道</span></div>
     {isReview && <div className="step-diff-filter"><Checkbox checked={changesOnly} onChange={e=>setChangesOnly(e.target.checked)}>仅看有差异的工序（{changes}）</Checkbox></div>}
-    <Table columns={columns} dataSource={visible} rowKey="id" pagination={false} size="small" tableLayout="fixed"
+    <Table bordered columns={columns} dataSource={visible} rowKey="id" pagination={false} size="small" tableLayout="fixed"
       locale={{emptyText:'所有工序的拟用与实际记录一致'}}/>
     {index>=0 && canReport && <StepReport step={steps[index]} index={index} onClose={()=>setSelected(null)} busy={busy} onAct={onAct}/>}
   </div>

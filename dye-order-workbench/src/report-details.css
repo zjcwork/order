@@ -121,7 +121,7 @@
 .report-process-picker{display:grid;grid-template-columns:125px minmax(0,1fr);min-height:260px}
 .report-process-categories{background:#f6f8fc;border-right:1px solid #e2e7ed}
 .report-process-categories>.ant-btn{display:block;width:100%;height:auto;padding:10px 12px;text-align:left;white-space:normal;border-radius:0;font-size:12px}
-.report-process-categories>.ant-btn.is-active{color:#4259c4;background:#fff;border-left:3px solid #657ae2}
+.report-process-categories>.ant-btn.is-active{color:#4259c4;background:#fff;border-left:3px solid #2563eb}
 .report-process-indicators{display:flex;flex-direction:column;min-width:0}
 .report-process-indicators>.report-process-tags{padding:14px;align-content:start}
 .report-process-indicators>.report-custom-requirement{margin-top:auto;grid-template-columns:minmax(0,1fr) auto}

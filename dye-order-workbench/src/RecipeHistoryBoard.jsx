@@ -49,7 +49,7 @@ export function RecipeRegister({rows,embedded=false}) {
     <section className="list-card recipe-register-list" aria-label="配方履历列表">
       <header className="panel-head"><div className="section-label"><span className="section-line"/><h2>配方履历</h2></div>
         <span className="recipe-list-count">共 {filtered.length} 个配方号</span></header>
-      <Table size="middle" rowKey="key" columns={columns} dataSource={filtered} scroll={{x:1083}}
+      <Table bordered size="middle" rowKey="key" columns={columns} dataSource={filtered} scroll={{x:1083}}
         onRow={group=>({onClick:()=>setSelectedKey(group.key)})}
         pagination={{current:Math.min(page,Math.max(1,Math.ceil(filtered.length/pageSize))),pageSize,showSizeChanger:true,
           pageSizeOptions:[10,20,50],hideOnSinglePage:true,onChange:(next,size)=>{setPage(size===pageSize?next:1);setPageSize(size)}}}
