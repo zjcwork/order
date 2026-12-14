@@ -28,8 +28,17 @@ export function createRepair(card,{initiator,defect},at=dayjs()){
     submitter:workbenchActor.name,createdAt:at.toISOString(),state:'未开始',history:[]}
 }
 
-export function processRepair(row,action,{step,note}={},at=dayjs()){
+export function processRepair(row,action,{step,note,kind='回修',target}={},at=dayjs()){
   if(!repairActions[row.state].includes(action)) throw new Error('回修状态已更新，请刷新后重试')
+  if(action==='去处理' && kind!=='回修'){
+    if(!['改染','拆卡','结案'].includes(kind)) throw new Error('请选择换卡类型')
+    const closed=kind==='结案'
+    if(!closed && !target?.trim()) throw new Error('请填写处理要求')
+    const progress=closed?'已结案':kind+'中'
+    const detail=closed?'':(kind==='改染'?'目标色号：':'拆卡要求：')+target.trim()
+    const event={progress,note:[detail,note?.trim()].filter(Boolean).join('；'),time:at.toISOString(),actor:workbenchActor.name}
+    return {...row,state:closed?'已回修':'处理中',history:[...row.history,event]}
+  }
   if(action==='去处理' && !step?.trim()) throw new Error('请选择回修工序')
   const state=action==='无需回修'?'无需回修':action==='完成回修'?'已回修':'处理中'
   const progress=action==='复样'?'复样中':action==='带布'?'带布中':action==='去处理'?step+'回修中':state

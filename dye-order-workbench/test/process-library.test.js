@@ -121,16 +121,17 @@ test('没有订字的流程卡不会因同客户同工艺被合并',()=>{
   assert.ok(library.every(row=>row.marks.length===0))
 })
 
-test('开卡工艺库为示例订字提供可按流程卡号查询的历史工艺，并保留现有工艺号',()=>{
+test('开卡工艺库为示例订字提供可按流程卡号查询的历史工艺，并排除指定的复做示例',()=>{
   const orders=trialCardDemoOrders('2026-11-30T14:00:00+08:00')
   const marks=['梁达2A0625弹']
   const original=filterProcessLibrary(buildProcessLibrary(orders),{marks})[0]
   const library=buildTrialIssueLibrary(orders)
   const same=filterProcessLibrary(library,{marks})
-  assert.equal(same.length,4)
+  assert.deepEqual(same.map(group=>group.version),['V3','V2','V1'])
   assert.deepEqual(library.filter(group=>group.standard).map(group=>[group.marks,group.version]),[[marks,'V3']])
   assert.ok(library.every(group=>group.cards.every(card=>/^Y\d{9}$/.test(card.cardId))))
-  assert.ok(same.some(group=>group.processNo===original.processNo && group.version===original.version))
+  assert.equal(original.processNo,'G261129029')
+  assert.ok(same.every(group=>group.processNo==='G260830906'))
   const examples=same.filter(group=>group.processNo!==original.processNo)
   assert.deepEqual(examples.map(group=>group.additionRate),[0,50,100])
   assert.deepEqual(examples.map(group=>group.reworkRate),[0,50,100])

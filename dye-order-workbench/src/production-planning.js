@@ -4,7 +4,7 @@ export const productionStages = [
   {id:'setting', name:'定型'},
   {id:'finish', name:'后整理'},
 ]
-export const shiftHours = 24
+export const shiftHours = 23
 export const changeoverHours = 1
 export const maxFirstVatWaitHours = 8
 

@@ -1,6 +1,8 @@
-import React,{useState} from 'react'
+import React,{useMemo,useState} from 'react'
+import {workCards} from './work-cards.js'
+import {readChanges} from './production-changes.js'
 import {Alert,Button,Checkbox,DatePicker,Empty,Modal,Progress,Select,Space,Table,Tag} from 'antd'
-import {CalendarOutlined,CheckCircleOutlined,LeftOutlined,RightOutlined} from '@ant-design/icons'
+import {LeftOutlined,RightOutlined} from '@ant-design/icons'
 import ProductionGantt from './ProductionGantt'
 import PlanningOrderQueue from './PlanningOrderQueue'
 import {checkPlan,createWorkCards,issuePlanningBatches,fitsProductionStep,equipmentCapacity,productionStages,routeSteps,suggestPlan} from './production-planning.js'
@@ -80,8 +82,14 @@ function OperationEditor({operation,batches,onSave,onClose}) {
   </Modal>
 }
 
-function ChecksPanel({issues,checked,hasSelection,approvalAction,plan,issued,firstDay,days,onIssue}) {
+function ChecksPanel({runningCards,issues,checked,hasSelection,approvalAction,plan,issued,firstDay,days,onIssue}) {
   const operations=[...plan,...issued]
+  const timeoutCounts=new Map()
+  for (const {timeoutStage,timeoutVatCount=1,status,finishedAt} of runningCards) {
+    if (timeoutStage && status==='进行中' && !finishedAt) {
+      timeoutCounts.set(timeoutStage,(timeoutCounts.get(timeoutStage) ?? 0)+timeoutVatCount)
+    }
+  }
   const errors=hasSelection ? issues.errors : []
   const metrics=equipmentCapacity(demoResources,operations,firstDay,days,demoDailyHours)
   const highest=Math.max(...metrics.map(device=>device.percent))
@@ -89,31 +97,35 @@ function ChecksPanel({issues,checked,hasSelection,approvalAction,plan,issued,fir
     <header><h3>设备产能</h3><span>所选时段</span></header>
     <div className="planning-capacity">
       {metrics.map(device=>{
+        const overloaded=device.standardHours>device.availableHours
         const peak=highest>0 && device.percent===highest
         return <div key={device.name}>
           <div className="planning-capacity-label"><strong>{device.name}</strong>
-            <span>{formatHours(device.standardHours)} / {device.availableHours} 小时（{device.percent}%）</span>
+            <span style={overloaded?{color:'#cf1322',fontWeight:600}:undefined}>{formatHours(device.standardHours)} / {device.availableHours} 小时（{device.percent}%）</span>
           </div>
-          <Progress percent={Math.min(device.percent,100)} showInfo={false} size="small" strokeColor={peak?'#d28b26':'#2563eb'}/>
+          <Progress percent={Math.min(device.percent,100)} showInfo={false} size="small" status={overloaded?'exception':'normal'} strokeColor={overloaded?'#cf1322':peak?'#d28b26':'#2563eb'}/>
         </div>
       })}
-      <p>含其他订单的模拟工时。染前、染后定型共用定型机。</p>
     </div>
     <header><h3>排产检查</h3>{errors.length>0 && <Tag color="error" bordered={false}>{errors.length} 项待处理</Tag>}</header>
     <div className="planning-issues" aria-live="polite">
       {errors.length===0 && <Alert showIcon type={checked?'success':'info'}
-        message={hasSelection ? (checked?'检查通过，可以'+approvalAction:'草案无阻塞项，请先检查计划') : '请选择待排订单或工卡'}/>}
+        message={hasSelection ? (checked?'检查通过，可以'+approvalAction:'草案无阻塞项') : '请选择待排订单或工卡'}/>}
       {errors.map((item,index)=><button key={'error-'+index} className="planning-issue-error" type="button"
         disabled={!item.batchId} onClick={()=>onIssue(item)}>{item.text}</button>)}
-      {issues.warnings.map((item,index)=><button key={'warning-'+index} className="planning-issue-warning" type="button"
-        onClick={()=>onIssue(item)}>{item.text}</button>)}
+      {[...timeoutCounts].map(([stage,count])=>
+        <Alert key={stage} type="error" message={count+' 缸布'+stage+'超时'}/>
+      )}
     </div>
   </aside>
 }
 
-export default function ProductionPlanning({value,onChange}) {
+export default function ProductionPlanning({value,onChange,edits}) {
   const state=value || initialPlanning
   const {plan,cards,checked}=state
+  const currentByCard=useMemo(()=>new Map(workCards(state,readChanges(),edits)
+    .map(card=>[card.number,card.current])),[state,edits])
+  const runningCards=state.runningCards ?? demoRunningCards
   const availableBatches=state.batches ?? demoBatches
   const batchById=new Map(availableBatches.map(batch=>[batch.id,batch]))
   const selected=state.selectedBatchIds ?? batchesForOrders(state.selected).map(batch=>batch.id)
@@ -135,7 +147,7 @@ export default function ProductionPlanning({value,onChange}) {
   const conflicts=new Set(issues.errors.map(item=>item.operationId))
   const focusedOrder=demoOrders.find(order=>order.id===focus)
   const update=patch=>onChange({...state,...patch})
-  const canIssue=checked && !!plan.length && !issues.errors.length
+
   const previewExistingCount=preview?.filter(card=>batchById.get(card.batchId)?.cardNumber).length ?? 0
   const showIssue=item=>{
     const batch=batchById.get(item.batchId)
@@ -150,10 +162,6 @@ export default function ProductionPlanning({value,onChange}) {
   function selectBatches(ids,enabled) {
     update(updatePlanningSelection(selected,plan,ids,enabled))
     if (enabled && ids.length) setFocus(batchById.get(ids[0]).orderId)
-  }
-  function generate() {
-    update({plan:suggestPlan(batches,demoResources,cards),checked:false})
-    setFirstDay(0)
   }
   function edit(operation) {
     setFocus(batchById.get(operation.batchId).orderId)
@@ -195,11 +203,6 @@ export default function ProductionPlanning({value,onChange}) {
   return <section className="list-card planning-page" aria-label="排产计划">
     <header className="panel-head planning-header">
       <div className="section-label"><span className="section-line"/><h2>排产计划</h2><Tag bordered={false}>模拟数据</Tag></div>
-      <Space wrap>
-        <Button icon={<CalendarOutlined/>} disabled={!selected.length} onClick={generate}>生成建议计划</Button>
-        <Button icon={<CheckCircleOutlined/>} disabled={!plan.length} onClick={()=>update({checked:true})}>检查计划</Button>
-        <Button type="primary" disabled={!canIssue} onClick={()=>previewCards(selected)}>{approvalAction}</Button>
-      </Space>
     </header>
     <div className="planning-layout">
         <PlanningOrderQueue batches={batches} availableBatches={availableBatches} plan={plan} cards={cards} focus={focus}
@@ -217,13 +220,13 @@ export default function ProductionPlanning({value,onChange}) {
             <Select aria-label="显示天数" size="small" value={days} onChange={setDays}
               options={[1,2,3,7].map(value=>({value,label:value+' 天'}))}/>
           </Space></header>
-          <ProductionGantt plan={plan} cards={cards} batches={availableBatches} runningCards={state.runningCards ?? demoRunningCards}
+          <ProductionGantt currentByCard={currentByCard} plan={plan} cards={cards} batches={availableBatches} runningCards={runningCards}
             conflicts={conflicts}
             focusedOrder={focusedOrder} onEdit={edit} onInspect={operation=>setOpenedCard(cards.find(card=>card.batchId===operation.batchId))}
             onOpenCard={operation=>{setFocus(batchById.get(operation.batchId).orderId);previewCards([operation.batchId])}}
             firstDay={firstDay} days={days} showAllDevices={showAllDevices}/>
         </section>
-        <ChecksPanel issues={issues} checked={checked} hasSelection={!!selected.length} approvalAction={approvalAction}
+        <ChecksPanel runningCards={runningCards} issues={issues} checked={checked} hasSelection={!!selected.length} approvalAction={approvalAction}
           plan={plan} issued={issued} firstDay={firstDay} days={days} onIssue={showIssue}/>
     </div>
     {editing && <OperationEditor operation={editing} batches={availableBatches} onClose={()=>setEditing(null)} onSave={saveEdit}/>}

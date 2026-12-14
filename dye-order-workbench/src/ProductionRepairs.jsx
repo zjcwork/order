@@ -42,12 +42,23 @@ function ApplyRepair({cards,onClose,onSave}){
 
 function RepairDialog({action,records,onSave,onClose}){
   const [form]=Form.useForm()
+  const [kind,setKind]=useState(null)
   const [row]=records
+  if(action==='去处理' && !kind) return <Modal open width={600} footer={null} onCancel={onClose}
+    title={<span className="repair-kind-title">请选择换卡类型</span>}>
+    <p>您正在处理流程卡 <strong>{row.card.number}</strong>，请选择下方的换卡类型以继续。</p>
+    <p>点击右上角的关闭按钮，可退出本次操作。</p>
+    <div className="repair-kind-options">
+      {['回修','改染','拆卡','结案'].map(value=>
+        <Button key={value} onClick={()=>setKind(value)}>{value}</Button>)}
+    </div>
+  </Modal>
   const multiple=records.length>1
   const view=action==='查看详情'
   const steps=[...new Set(row.card.steps.map(item=>item.name))]
-  const title=multiple?('批量'+action+'（'+records.length+' 条）'):action+' · '+row.card.number
+  const title=multiple?('批量'+action+'（'+records.length+' 条）'):(kind || action)+' · '+row.card.number
   const description={复样:'确认后将记录复样任务，处理进度更新为「复样中」。',带布:'确认后将记录带布任务，处理进度更新为「带布中」。',
+    结案:'确认结束本次回修申请？结案后可在「已回修」中查看。',
     无需回修:'确认将所选申请标为「无需回修」？',完成回修:'确认已完成回修？'}
   return <Modal open title={title} width={545} onCancel={onClose}
     footer={view?<Button onClick={onClose}>关闭</Button>:undefined}
@@ -64,10 +75,14 @@ function RepairDialog({action,records,onSave,onClose}){
       ...row.history.map(entry=>({children:<>{formatTime(entry.time)}　{entry.actor}　{entry.progress}
         {entry.note && <div className="repair-hint">{entry.note}</div>}</>})),
     ]}/>}
-    {!view && <Form form={form} layout="vertical" onFinish={onSave}>
-      {action==='去处理'?<Form.Item label="回修工序" name="step" rules={[{required:true,message:'请选择回修工序'}]}>
+    {!view && <Form form={form} layout="vertical" onFinish={values=>onSave({...values,kind})}>
+      {kind==='改染'?<Form.Item label="目标色号" name="target" rules={[{required:true,whitespace:true,message:'请填写目标色号'}]}>
+        <Input maxLength={40}/></Form.Item>:
+      kind==='拆卡'?<Form.Item label="拆卡要求" name="target" rules={[{required:true,whitespace:true,message:'请填写拆卡要求'}]}>
+        <Input maxLength={100} placeholder="请填写拆分匹数或米数"/></Form.Item>:
+      kind==='回修'?<Form.Item label="回修工序" name="step" rules={[{required:true,message:'请选择回修工序'}]}>
         <Select placeholder="选择工序" options={steps.map(value=>({value,label:value}))}/>
-      </Form.Item>:<p>{description[action]}</p>}
+      </Form.Item>:<p>{description[kind || action]}</p>}
       <Form.Item label="处理说明" name="note"><Input.TextArea rows={2} placeholder="可填写处理要求或原因" maxLength={200}/></Form.Item>
     </Form>}
   </Modal>

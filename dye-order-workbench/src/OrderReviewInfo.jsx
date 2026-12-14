@@ -19,7 +19,7 @@ export default function OrderReviewInfo({order,orders,lots}) {
 
   return <Form form={form} name="managed-order-review" className="order-form managed-review-form"
     layout="vertical" initialValues={values} disabled>
-    <ConfirmationChecklist form={form} order={order} values={values} active={active} onSelect={setActive}
+    <ConfirmationChecklist compactReview form={form} order={order} values={values} active={active} onSelect={setActive}
       lots={lots} orders={orders} legacyDue={legacyDue} disabled/>
   </Form>
 }

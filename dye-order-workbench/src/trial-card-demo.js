@@ -205,6 +205,9 @@ export function trialLibraryDemoCards(orders) {
           process('上油定型',`温度：${165+version*5}℃，落布门幅：${finishWidth} cm`,
             `温度：${165+version*5}℃，落布门幅：${finishWidth-Number(reworked)} cm`),
         ]
+        steps[0].confirmedValues=[String(195+version*3),String(speed)]
+        steps[2].confirmedValues=[String(165+version*5)]
+        if(reworked) steps[2].changeValues=[String(165+version*5+2)]
         return {orderId,mark,fabric,color,colorCode,width,widthUnit,weight,weightUnit,finishedWidth,finishedWeight,
           cardId,createdAt:time,time,cardType:'带布卡',colorIndex:0,steps,details:steps,additionCount,
           standard:sequence===3 && version===2,

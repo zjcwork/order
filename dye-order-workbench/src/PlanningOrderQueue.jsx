@@ -1,6 +1,6 @@
 import React,{useState} from 'react'
 import {Button,Checkbox,DatePicker,Empty,Input,Modal,Popover,Radio,Select,Table,Tabs} from 'antd'
-import {DownOutlined,SearchOutlined} from '@ant-design/icons'
+import {DownOutlined,LeftOutlined,RightOutlined,SearchOutlined} from '@ant-design/icons'
 import dayjs from 'dayjs'
 import {orderTypes} from './order-report.js'
 import {colorFamilies,colorTypes,demoBatches,demoOrders,demoStart,planningTime} from './production-planning-demo.js'
@@ -52,6 +52,7 @@ function SelectionModal({open,cards,availableBatches,plan,selected,onSelect,onAl
   const [mode,setMode]=useState('orders')
   const [filters,setFilters]=useState(defaultFilters)
   const [filtersExpanded,setFiltersExpanded]=useState(true)
+  const [collapsed,setCollapsed]=useState(false)
   const [allocating,setAllocating]=useState(null)
   const close=()=>{setAllocating(null);onClose()}
   const changeFilter=(key,value)=>setFilters(previous=>({...previous,[key]:value}))
@@ -192,15 +193,20 @@ function SelectionModal({open,cards,availableBatches,plan,selected,onSelect,onAl
 
 export default function PlanningOrderQueue({batches,availableBatches,plan,cards,focus,onSelect,onFocus,onAllocate}) {
   const [open,setOpen]=useState(false)
+  const [collapsed,setCollapsed]=useState(false)
   const [allocating,setAllocating]=useState(null)
   const selected=new Set(batches.map(batch=>batch.id))
   const orders=demoOrders.filter(order=>batches.some(batch=>batch.orderId===order.id))
-  return <aside className="planning-panel planning-queue" aria-label="待排订单">
-    <header><h3>待排订单</h3>
-      <Button size="small" icon={<SearchOutlined/>} onClick={()=>setOpen(true)}>筛选选单</Button>
+  return <aside className="planning-panel planning-queue" data-collapsed={collapsed} aria-label="待排订单">
+    <header>
+      <h3><button type="button" className="planning-queue-toggle" aria-expanded={!collapsed}
+        aria-label={collapsed?'展开待排订单':'收起待排订单'} onClick={()=>setCollapsed(value=>!value)}>
+        {collapsed?<RightOutlined/>:<LeftOutlined/>}<span>待排订单</span>
+      </button></h3>
+      {!collapsed && <Button size="small" icon={<SearchOutlined/>} onClick={()=>setOpen(true)}>筛选选单</Button>}
     </header>
-    <div className="planning-queue-count">已选 <strong>{orders.length}</strong> 笔 · <strong>{selected.size}</strong> 缸</div>
-    <div className="planning-queue-list">
+    <div className="planning-queue-count" hidden={collapsed}>已选 <strong>{orders.length}</strong> 笔 · <strong>{selected.size}</strong> 缸</div>
+    <div className="planning-queue-list" hidden={collapsed}>
       {orders.length===0 && <Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="请选择待排订单或工卡"/>}
       {orders.flatMap(order=>{
         const colors=new Map()

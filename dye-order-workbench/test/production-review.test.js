@@ -42,3 +42,13 @@ test('change type follows edited parameters and ignores reverted values',()=>{
   assert.equal(suggest({'oil-silicone':'柔软硅油','oil-temperature':'175'}),'上油温度调整')
   assert.equal(suggest({'oil-temperature':'170','oil-softener':'亲水柔软剂'}),'助剂调整')
 })
+
+test('defects preserve pending review and never apply draft values',()=>{
+  const card={...reviewCards[75],request:{time:'pending'}}
+  assert.equal(reviewCardUpdate(card,{},'defect','now',{reason:' '}),null)
+  const result=reviewCardUpdate(card,{'dry-speed':'99'},'defect','now',{reason:' 色差 '})
+  assert.equal(result.defects[0].reason,'色差')
+  assert.equal(result.request,card.request)
+  assert.equal(result.values,card.values)
+  assert.equal(result.status,'进行中')
+})

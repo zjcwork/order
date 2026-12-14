@@ -17,10 +17,10 @@ const vatProfiles = [
 ]
 
 export const demoRunningCards = [
-  {number:'Y261212001',resourceId:'D01',mark:'国华900-235',colorCode:'浅兰',status:'进行中',remainingHours:3},
-  {number:'Y261212002',resourceId:'D03',mark:'芹王AE',colorCode:'金棕渐变',status:'进行中',remainingHours:1.5,activeStep:{name:'加料',remainingHours:1}},
-  {number:'Y261213003',resourceId:'D02',mark:'王盛亮定',colorCode:'雾蓝',status:'进行中',remainingHours:2},
-  {number:'Y261213004',resourceId:'D04',mark:'平开2K8573',colorCode:'藏青',status:'进行中',remainingHours:4},
+  {number:'Y261212001',resourceId:'D01',timeoutStage:'发货',timeoutVatCount:18,mark:'国华900-235',colorCode:'浅兰',status:'进行中',remainingHours:3},
+  {number:'Y261212002',resourceId:'D03',timeoutStage:'上油',timeoutVatCount:12,mark:'芹王AE',colorCode:'金棕渐变',status:'进行中',remainingHours:1.5,activeStep:{name:'加料',remainingHours:1}},
+  {number:'Y261213003',resourceId:'D02',timeoutStage:'预定',timeoutVatCount:16,mark:'王盛亮定',colorCode:'雾蓝',status:'进行中',remainingHours:2},
+  {number:'Y261213004',resourceId:'D04',timeoutStage:'回修',timeoutVatCount:10,mark:'平开2K8573',colorCode:'藏青',status:'进行中',remainingHours:4},
   {number:'Y261213005',resourceId:'D06',mark:'远帆2611',colorCode:'皮红',status:'进行中',remainingHours:3.5},
   {number:'Y261213006',resourceId:'D07',mark:'阳光1887',colorCode:'漂白',status:'进行中',remainingHours:2},
   {number:'Y261213007',resourceId:'D09',mark:'国华900',colorCode:'本白',status:'进行中',remainingHours:1},
@@ -159,6 +159,6 @@ export const planningTime = hours=>demoStart.add(Math.round(hours*60),'minute')
 export const demoDailyHours = {
   酶退机:[16,18,15,20,17,14,12],
   退煮机:[21,19,22,18,16,20,15],
-  染前定型:[46,52,39,48,42,36,32],
+  染前定型:[153,159,144,148,136,124,118],
   染后定型:[18,24,22,28,30,26,20],
 }

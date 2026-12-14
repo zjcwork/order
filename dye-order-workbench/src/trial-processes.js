@@ -1,3 +1,5 @@
+import {currentInspection} from './trial-cycle.js'
+import {trialCardDetailRows} from './trial-card-details.js'
 import {isRecipeMethod,parameterKey,usesRecipeProcess} from './process-parameters.js'
 import {owningOrder,trialCardViews} from './trial-card-context.js'
 
@@ -61,7 +63,22 @@ export function trialProcessSources(orders) {
     }
     if (card) {
       const review=order.review?.cardId===card.id ? order.review : null
-      add('cards',card,'current',false,{confirmation:review && {by:review.by,time:review.time}})
+      const inspection=currentInspection(order)
+      let libraryCard=card
+      if(inspection && card.steps?.length){
+        const steps=structuredClone(card.steps)
+        const confirmed=inspection.confirmedSteps && trialCardDetailRows({steps:inspection.confirmedSteps})
+        for(const row of trialCardDetailRows(card)){
+          if(row.field!=='setting') continue
+          const step=steps[row.index-1]
+          step.confirmedValues ??= {}
+          step.confirmedValues[row.pi]=inspection.confirmationValues?.[row.key] ??
+            confirmed?.find(item=>item.index===row.index && item.label===row.label)?.setting ??
+            (inspection.confirmation==='通过'?row.actual:undefined)
+        }
+        libraryCard={...card,steps}
+      }
+      add('cards',libraryCard,'current',false,{confirmation:review && {by:review.by,time:review.time}})
       if (card.finishedAt) add('history',card,'current',true)
       for (const record of card.inspections || []) {
         if (record.confirmation!=='通过') continue

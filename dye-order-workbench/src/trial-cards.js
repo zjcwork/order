@@ -126,7 +126,7 @@ export function applyTrialAction(order, action, fields = {}, actor, time = new D
     case 'issueTrial':
       return act(order,action,{...fields,requiresAcceptance:true},actor,time,orders)
     case 'issue':
-      if (state==='notice') return act(order,'issue',{...fields,requiresAcceptance:true},actor,time)
+      if (state==='notice') return act(order,'issue',{...fields,requiresAcceptance:true},actor,time,orders)
       break
     case 'approveDirect':
       return act(order,action,fields,actor,time)

@@ -138,7 +138,9 @@ function libraryCardNumber(sourceId) {
 }
 
 export function buildTrialIssueLibrary(orders,markForOrder) {
-  const library=buildProcessLibrary(orders,markForOrder)
+  const library=buildProcessLibrary(orders,markForOrder).filter(group=>
+    !(group.processNo==='G261129029' && group.version==='V1' &&
+      group.cards.every(card=>card.orderId==='DY-DEMO-TRIAL-008')))
   const demo=buildProcessLibrary(orders,markForOrder,{cards:[],history:trialLibraryDemoCards(orders),trials:[]})
   return [...library,...demo.map(group=>({...group,key:'demo:'+group.key}))].map(group=>({
     ...group,cards:group.cards.map(card=>({...card,cardId:libraryCardNumber(card.cardId)})),

@@ -21,7 +21,9 @@ export function trialCardDetailRows(card) {
       ].filter(Boolean)
     })
     if(!rows.length)rows.push({label:'工艺说明',setting:source.planned || '',actual:source.actual || ''})
-    return rows.map((row,ri)=>({...row,key:index+'-'+ri,index:index+1,name:source.name,
+    return rows.map((row,ri)=>({...row,
+      changeValue:planned.parameters[row.pi]?.[row.field==='finishedSetting'?'finishedChangeValue':'changeValue'],
+      key:index+'-'+ri,index:index+1,name:source.name,
       span:ri===0?rows.length:0,note:source.note,operator:source.by,owner:source.owner || card.owner,
       startedAt:source.startedAt,finishedAt:source.finishedAt,
     }))

@@ -69,6 +69,7 @@ function ReviewDetails({card, cards, onSave}) {
   const [values, setValues] = useState(card.request?.values || card.values || {})
   const [recipe, setRecipe] = useState(null)
   const [showHistory, setShowHistory] = useState(false)
+  const [defectReason,setDefectReason] = useState(null)
   const [requestOpen, setRequestOpen] = useState(false)
   const [form] = Form.useForm()
   const canApprove = ['待审核', '成检退回'].includes(card.status) && !card.request
@@ -96,7 +97,7 @@ function ReviewDetails({card, cards, onSave}) {
     {title:'变更', key:'change', width:'26%', render:(_,row)=>entry(row)},
   ].map(column=>({...column,align:'center'}))
   const history = cards.filter(row => row.number !== card.number && row.mark === card.mark && row.approvedAt).map(row => ({
-    ...row, raw: row.fabricSpec ? '166 cm / 355 g' : '',
+    ...row, defect:row.defects?.[0]?.reason, raw: row.fabricSpec ? '166 cm / 355 g' : '',
     finished: row.fabricSpec ? '146 cm / 290 g/m²' : '',
   })).concat(demoReviewHistory(card))
   const save = (action, reason) => {
@@ -126,6 +127,7 @@ function ReviewDetails({card, cards, onSave}) {
         <Table className="review-process-table" bordered size="small" rowKey="id" columns={columns}
           rowClassName={row=>changed.some(item=>item.id===row.id)?'review-modified':''} dataSource={processRows} pagination={false} tableLayout="fixed"/>
         <footer className="review-panel-actions">
+          <Button size="small" danger style={{marginRight:'auto'}} onClick={()=>setDefectReason('')}>提交不良{card.defects?.length ? '（'+card.defects.length+'）' : ''}</Button>
           {card.request && <Tag color="gold">已申请变更</Tag>}
           <Button type={changed.length?'default':'primary'} size="small" disabled={!canApprove || !!changed.length} onClick={()=>save('approve')}>审核保存工艺</Button>
           <Button type={changed.length?'primary':'default'} size="small" disabled={!canRequest || !changed.length} onClick={()=>{
@@ -135,6 +137,18 @@ function ReviewDetails({card, cards, onSave}) {
         </footer>
       </section>
     </div>
+    <Modal title="提交不良" open={defectReason!==null} onCancel={()=>setDefectReason(null)}
+      okText="提交不良" okButtonProps={{disabled:!defectReason?.trim()}}
+      onOk={()=>{if(onSave(card.number,{},'defect',{reason:defectReason})) setDefectReason(null)}}>
+      <p>{card.number} · {card.mark} · {card.route.find(step=>!step.completed)?.name ?? '已完成'}</p>
+      <label htmlFor="review-defect">不良原因（必填）</label>
+      <Input.TextArea id="review-defect" rows={4} maxLength={300} placeholder="请描述不良情况"
+        value={defectReason ?? ''} onChange={event=>setDefectReason(event.target.value)}/>
+      {card.defects?.length>0 && <section style={{maxHeight:180,overflow:'auto',overflowWrap:'anywhere'}}>
+        <h4>不良记录</h4>
+        {card.defects.map(item=><p key={item.time}>{new Date(item.time).toLocaleString('zh-CN')} · {item.step}<br/>{item.reason}</p>)}
+      </section>}
+    </Modal>
     <Modal forceRender title="提交工艺变更申请" width={900} open={requestOpen} onCancel={()=>setRequestOpen(false)}
       onOk={()=>form.submit()} okText="提交变更申请" okButtonProps={{disabled:!type || !reason?.trim()}}>
       <Form form={form} className="review-change-form" labelCol={{flex:'100px'}} labelAlign="left" colon={false}
@@ -177,7 +191,7 @@ export default function ProductionReview() {
       const next = {...latest,[number]:update}
       localStorage.setItem(storageKey,JSON.stringify(next))
       setRecords(next)
-      message.success(action==='approve'?'工艺已审核保存':'变更申请已提交')
+      message.success(action==='defect'?'不良已提交':action==='approve'?'工艺已审核保存':'变更申请已提交')
       return true
     } catch {
       message.error('保存失败，请检查浏览器存储后重试')
@@ -214,7 +228,7 @@ export default function ProductionReview() {
           </button>)}
         </div>
       </section>
-      {selected ? <ReviewDetails key={selected.number+JSON.stringify(records[selected.number])} card={selected} cards={allCards} onSave={save}/> :
+      {selected ? <ReviewDetails key={selected.number+JSON.stringify({...records[selected.number],defects:undefined})} card={selected} cards={allCards} onSave={save}/> :
         <div className="list-card review-no-selection"><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description="当前分类暂无可查看的流程卡"/></div>}
     </div>
   </section>

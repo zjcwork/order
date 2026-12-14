@@ -7,7 +7,7 @@ import {orderColors,reportTime} from './confirmation'
 export const shown=value=>value==null || value===''?'—':value
 export const joined=values=>shown(values.filter(Boolean).join(' / '))
 export const stamp=value=>value && dayjs(value).isValid()?dayjs(value).format('YYYY-MM-DD HH:mm'):'—'
-const rate=value=>Number.isFinite(value)?Number(value.toFixed(1))+'%':'—'
+export const rate=value=>Number.isFinite(value)?Number(value.toFixed(1))+'%':'—'
 const empty=label=><Empty image={Empty.PRESENTED_IMAGE_SIMPLE} description={label}/>
 const column=(title,dataIndex,width,render=shown)=>({title,dataIndex,width,render})
 const materialColumns=[
@@ -72,7 +72,6 @@ export default function RecipeVersionDetail({group,initialVersionKey=null}) {
   const [tab,setTab]=useState('materials')
   const versions=group.versions
   const version=versions.find(item=>item.key===selectedKey) || versions.find(item=>item.available) || versions[0]
-  const previous=version.revision==null?null:versions.find(item=>item.revision!=null && item.revision<version.revision)
   return <div className="recipe-detail-layout">
     <aside className="recipe-version-rail"><h3>版本记录 <small>{versions.length}</small></h3>
       <nav aria-label="配方版本">{versions.map(item=><button key={item.key} type="button"
@@ -91,13 +90,22 @@ export default function RecipeVersionDetail({group,initialVersionKey=null}) {
           <div key={label}><dt>{label}</dt><dd>{shown(value)}</dd></div>)}</dl>
       </header>
       <OrderContext key={version.key} contexts={version.contexts}/>
-      <Tabs activeKey={tab} onChange={setTab} items={[
-        {key:'materials',label:'配方明细',children:<RecipeMaterials version={version}/>},
+      <RecipeTabs versions={versions} version={version} tab={tab} setTab={setTab}/>
+    </section>
+  </div>
+}
+
+export function RecipeTabs({versions,version,tab,setTab,embedded=false}) {
+  const previous=version.revision==null?null:versions.find(item=>item.revision!=null && item.revision<version.revision)
+  return <Tabs size={embedded?"small":"middle"} tabBarExtraContent={embedded && version.demo?<Tag>演示数据</Tag>:null} activeKey={tab} onChange={setTab} items={[
+        {key:'materials',label:'配方明细',children:<>
+          {embedded && <p className="managed-recipe-bath">浴比<strong>{joined(version.bathRatios)}</strong>　配方类型<strong>{shown(version.recipeType)}</strong></p>}
+          <RecipeMaterials version={version}/>
+          {embedded && <OrderContext key={version.key} contexts={version.contexts}/>}
+        </>},
         {key:'uses',label:'使用记录（'+version.uses.length+'）',children:<Table bordered size="small" rowKey="key"
           pagination={version.uses.length>10?{pageSize:10,showSizeChanger:false}:false} columns={usageColumns}
           dataSource={version.uses} scroll={{x:935}} locale={{emptyText:empty('此版本暂无流程卡使用记录')}}/>},
         {key:'changes',label:'变更记录',children:<RecipeChanges version={version} previous={previous}/>},
       ]}/>
-    </section>
-  </div>
 }

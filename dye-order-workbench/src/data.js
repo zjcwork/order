@@ -1,7 +1,7 @@
 import dayjs from 'dayjs'
 import { checks, fiberNames, reportFields, reportColorKeys, issuesFor, normalizeSampleType, orderColors, photoReport, referenceMarkFields, reportedFabricSpecs, requireTrialMeters, sameWarpComposition } from './confirmation.js'
 import { readLots, validateAllocations, warehouseKey } from './warehouse.js'
-import { act } from './workflow.js'
+import { act, nextTrialCardNumber } from './workflow.js'
 import { canHandle } from './staff.js'
 import { applyTrialAction, inspectionItems } from './trial-cards.js'
 import { currentInspection } from './trial-cycle.js'
@@ -137,10 +137,12 @@ export function seed(base = today()) {
     return o
   })
   let confirmedIndex = 0
-  return orders.map(order => order.status === '已确认' ? seedReview(order, confirmedIndex++) : order)
+  const records=[]
+  for(const order of orders) records.push(order.status === '已确认' ? seedReview(order, confirmedIndex++,records) : order)
+  return records
 }
 
-function seedReview(order, index) {
+function seedReview(order, index,records) {
   const depth = [0, 4, 1, 2, 5, 6][index % 6]
   const lab = { role: '化验室', name: '陈宁' }
   const production = { role: '生产科', name: '周岚' }
@@ -169,7 +171,7 @@ function seedReview(order, index) {
   const timed = minute => dayjs(order.created).add(minute,'minute').toISOString()
   return operations.slice(0, end).reduce((current, [action, fields, actor], i) => {
     const minute = 30 + i * 8
-    let next = act(current, action, fields, actor, timed(minute))
+    let next = act(current, action, fields, actor, timed(minute),records)
     if (action==='labPass' && index!==8) {
       next = applyTrialAction(next,'notice',{quantity:index%2?2:5,unit:'米',cut:index%3!==0,
         note:index%2?'核对后整理手感':'带布时留米样'},lab,timed(minute+1))
@@ -261,7 +263,18 @@ function upgradeDemoOrders(rows) {
 function parseStoredOrders(value) {
   const parsed=JSON.parse(value)
   if(!Array.isArray(parsed)) throw new Error('订单数据格式错误')
-  return upgradeDemoOrders(parsed)
+  const orders=upgradeDemoOrders(parsed)
+  for(const [index,order] of orders.entries()){
+    const old=order.card?.id
+    if(!/^DB-DEMO-TRIAL-\d+$/.test(old) || !order.card.time) continue
+    const number=nextTrialCardNumber(order.card.time,orders)
+    orders[index]=JSON.parse(JSON.stringify(order,(key,value)=>{
+      if(typeof value==='string' && /^(id|cardId|recordId)$/.test(key) &&
+        (value===old || value.startsWith(old+'-YS-'))) return number+value.slice(old.length)
+      return value
+    }))
+  }
+  return orders
 }
 
 export function readOrders(storage = localStorage) {

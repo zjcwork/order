@@ -137,6 +137,14 @@ function actualRoute(card) {
   return processText(card.steps, 'actual')
 }
 
+export function nextTrialCardNumber(time,orders) {
+  const prefix='T'+dayjs(time).format('YYMMDD')
+  const issued=new Set(orders.flatMap(row=>[row.card?.id,...(row.additionalTrials || []).map(entry=>entry.card.id)]))
+  let sequence=1
+  while (issued.has(prefix+String(sequence).padStart(3,'0'))) sequence++
+  return prefix+String(sequence).padStart(3,'0')
+}
+
 export function act(order, action, fields, actor, time = new Date().toISOString(), orders = []) {
   const stage = stageOf(order)
   const [allowed, title, overrideRole] = actions[action] || []
@@ -258,14 +266,7 @@ export function act(order, action, fields, actor, time = new Date().toISOString(
           ? {...line,scheduledVatNo:fields.scheduledVats[i]?.trim() || null} : line)
         Object.assign(next,colorOrderFields(lines))
       }
-      let id = 'DB-' + order.id.replace(/^DY-/, '')
-      if (action==='issueTrial') {
-        const prefix='T'+dayjs(time).format('YYMMDD')
-        const issued=new Set([...orders,order].flatMap(row=>[row.card?.id,...(row.additionalTrials || []).map(entry=>entry.card.id)]))
-        let sequence=1
-        while (issued.has(prefix+String(sequence).padStart(3,'0'))) sequence++
-        id=prefix+String(sequence).padStart(3,'0')
-      }
+      const id=nextTrialCardNumber(time,[...orders,order])
       const issuedCard = {
         id, orderId: order.id, time, by,
         owner: required(fields.owner, '带布负责人'), due,

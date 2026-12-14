@@ -121,6 +121,10 @@ function buildRows(orders, markForOrder, visibleTabs) {
     }
   }
   for (const rows of Object.values(groups)) rows.sort((a,b)=>String(b.date || '').localeCompare(String(a.date || '')) || a.key.localeCompare(b.key))
+  if(groups.review) {
+    const confirmed=row=>Number(currentInspection(row.order)?.confirmation==='通过')
+    groups.review.sort((a,b)=>confirmed(b)-confirmed(a))
+  }
   return groups
 }
 
@@ -230,8 +234,8 @@ function boardColumns(tab, {offset,now,busy,onCommand,inline,processReview}) {
   if (tab === 'review') return [
     ...orderIdentityColumns,
     column('打样类型',115,({type})=>type),
-    column('带布状态',147,({review})=><div className="cell-stack">
-      <span><Tag color={review.color} bordered={false}>{review.label}</Tag></span>
+    column('带布状态',147,({review,order})=><div className="cell-stack">
+      <span><Tag color={review.color} bordered={false}>{currentInspection(order)?.confirmation==='通过'?'已确认':review.label}</Tag></span>
       {review.detail && <small>{review.detail}</small>}
     </div>,orderCell),
     column('交货日期',130,({order})=>display(order.factoryDue || order.due),orderCell),
@@ -419,7 +423,7 @@ export default function TrialCardBoard({orders,markForOrder,reviewSearchInfo,bus
       <Button type="primary" htmlType="submit">查询</Button><Button onClick={()=>apply(blankQuery)}>重置</Button>
     </form>}
     <Card className={'list-card trial-board'+(selectable ? ' trial-board-compact' : byColor ? '' : ' trial-card-layout')} styles={{body:{padding:0}}}>
-      <header className={reviewSearchInfo?'panel-head order-list-header':'panel-head'}><div className="section-label"><span className="section-line"/><h2>{reviewSearchInfo?'工艺审核':'带布卡'}</h2></div>
+      <header className={reviewSearchInfo?'panel-head order-list-header':'panel-head'}><div className="section-label"><span className="section-line"/><h2>{reviewSearchInfo?'工艺审核':tabs[tab].name+'（'+rows.length+'）'}</h2></div>
         {reviewSearchInfo && statusTabs}
         {reviewSearchInfo && <span className="board-summary">已确认订单 {orders.filter(order=>order.status==='已确认').length} 笔</span>}
         {!reviewSearchInfo && tab === 'notice' && <div className="head-buttons"><Button type="primary" icon={<PlusOutlined/>} disabled={busy} onClick={()=>onCommand('notice')}>新增通知</Button></div>}
@@ -433,7 +437,6 @@ export default function TrialCardBoard({orders,markForOrder,reviewSearchInfo,bus
           {tab === 'done' && <Button icon={<PrinterOutlined aria-hidden="true"/>} disabled={batchDisabled} onClick={()=>batch('print')}>打印</Button>}
         </div>}
       </header>
-      {!reviewSearchInfo && statusTabs}
       <div className="table-wrap"><Table bordered key={tab} size={selectable?'small':'middle'} tableLayout="fixed" rowKey="key" columns={columns} dataSource={tableRows} rowSelection={rowSelection}
         onRow={reviewSearchInfo ? row=>orderDetailRow(()=>onCommand('details',row.order),busy) : undefined}
         scroll={selectable || byColor ? {x:tableWidth+(selectable?selectionWidth:0)} : undefined}

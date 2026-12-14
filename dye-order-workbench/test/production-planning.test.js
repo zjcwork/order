@@ -123,8 +123,8 @@ test('equipment bottleneck uses standard work hours against the available hours 
   ]
   const [prep]=productionCapacity(machines,operations,0,1)
   assert.equal(prep.standardHours,16)
-  assert.equal(prep.availableHours,72)
-  assert.deepEqual(prep.bottleneck,{equipment:'平洗机',standardHours:6,availableHours:24,percent:25})
+  assert.equal(prep.availableHours,69)
+  assert.deepEqual(prep.bottleneck,{equipment:'平洗机',standardHours:6,availableHours:23,percent:26})
 })
 
 test('suggestions schedule by delivery date, prefer the vat already on the same family, and respect vat capacity', () => {
@@ -168,8 +168,8 @@ test('continuous production allows an operation longer than a day and splits cap
   const [firstDye,secondDye]=[0,1].map(day=>productionCapacity(resources,plan,day,1).find(stage=>stage.id==='dye'))
   assert.equal(firstDye.standardHours,22)
   assert.equal(secondDye.standardHours,4)
-  assert.equal(firstDye.availableHours,48)
-  assert.equal(secondDye.availableHours,48)
+  assert.equal(firstDye.availableHours,46)
+  assert.equal(secondDye.availableHours,46)
   const invalid=plan.map(op=>op.stage==='dye'?{...op,start:NaN}:op)
   assert.ok(checkPlan(batches,resources,invalid).errors.length>0)
 })
@@ -302,5 +302,12 @@ test('设备产能按时段统计，染前和染后共用定型机工时',()=>{
   ].map(op=>({...op,batchId:'A'}))
   const metrics=equipmentCapacity(machines,operations,1,1)
   assert.deepEqual(metrics.map(item=>[item.name,item.standardHours,item.availableHours]),
-    [['酶退机',1,24],['退煮机',2,24],['染前定型',3,48],['染后定型',4,48]])
+    [['酶退机',1,23],['退煮机',2,23],['染前定型',3,46],['染后定型',4,46]])
+})
+
+test('设备每天可用23小时，三天负荷超额时显示完整百分比',()=>{
+  const machines=Array.from({length:6},(_,id)=>({id,equipment:'定型机'}))
+  const metric=equipmentCapacity(machines,[],0,3,{染前定型:[153,159,144]})[2]
+  assert.equal(metric.availableHours,414)
+  assert.equal(metric.percent,110)
 })

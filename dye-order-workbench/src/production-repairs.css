@@ -36,3 +36,12 @@
   .repair-board .repair-actions {gap: 6px;}
   .repair-board .ant-table-cell .ant-tag {padding-inline: 3px;}
 }
+
+.repair-kind-title { border-left: 3px solid #2563eb; padding-left: 9px; }
+.repair-kind-options { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:16px; margin:24px 0 14px; }
+.repair-kind-options .ant-btn { height:88px; border-radius:8px; font-size:14px; }
+.repair-kind-options .ant-btn:hover { background:#f2f7ff; }
+@media(max-width:520px) {
+  .repair-kind-options { grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+  .repair-kind-options .ant-btn { height:64px; }
+}

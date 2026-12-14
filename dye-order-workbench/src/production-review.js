@@ -89,10 +89,18 @@ export function reviewDiff(card,values){
     ({id,step:name,parameter,before:before[id],after:after[id]}))
 }
 export function reviewCardUpdate(card,values,action,time,details={}){
+  if(action==='defect'){
+    const reason=details.reason?.trim()
+    if(!reason) return null
+    const step=card.route.find(item=>!item.completed)?.name ?? '已完成'
+    const defect={reason,step,time}
+    return {status:card.status,values:card.values,approvedAt:card.approvedAt,history:card.history,
+      request:card.request,defects:[defect,...(card.defects || [])]}
+  }
   if(card.request) return null
   const canApprove=['待审核','成检退回'].includes(card.status)
   const changes=reviewDiff(card,values)
-  const next={status:card.status,values:card.values,approvedAt:card.approvedAt,history:card.history}
+  const next={status:card.status,values:card.values,approvedAt:card.approvedAt,history:card.history,defects:card.defects}
   if(action==='approve' && canApprove && !changes.length) {
     return {...next,status:'进行中',values:reviewValues(card.values),approvedAt:time}
   }

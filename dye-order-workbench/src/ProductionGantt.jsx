@@ -1,15 +1,15 @@
 import React,{useLayoutEffect,useRef,useState} from 'react'
 import PlanningFlowCard from './PlanningFlowCard'
-import {Dropdown,Tag,Tooltip} from 'antd'
+import {Dropdown,Tooltip} from 'antd'
 import {colorFamilies, demoBatches, demoResources, planningTime} from './production-planning-demo.js'
-import {productionStages,maxFirstVatWaitHours} from './production-planning.js'
+import {productionStages} from './production-planning.js'
 import {planningTaskStatuses,planningTaskStyles} from './production-gantt-status.js'
 import {layoutGanttTasks,findDyeIdleIntervals} from './production-gantt-layout.js'
 
 const weekdays=['周日','周一','周二','周三','周四','周五','周六']
 const formatHour=hour=>planningTime(hour).format('HH:mm')
 
-export default function ProductionGantt({plan, cards, batches=demoBatches, runningCards=[], conflicts, focusedOrder, onEdit, onInspect, onOpenCard, firstDay, days, showAllDevices}) {
+export default function ProductionGantt({currentByCard,plan, cards, batches=demoBatches, runningCards=[], conflicts, focusedOrder, onEdit, onInspect, onOpenCard, firstDay, days, showAllDevices}) {
   const [selectedTask,setSelectedTask]=useState(null)
   const batchesById=new Map(batches.map(batch=>[batch.id,batch]))
   const timelineRef=useRef(null)
@@ -65,7 +65,6 @@ export default function ProductionGantt({plan, cards, batches=demoBatches, runni
         <i style={{background:state.fill,borderColor:state.ink}}/>{state.label}
       </span>)}
       <span><i className="planning-empty-vat-swatch"/>预计空缸</span>
-      {focusedOrder && <span><i className="planning-due-swatch"/>{focusedOrder.mark}交期 {planningTime(focusedOrder.due).format('M/D HH:mm')}</span>}
     </div>
     <div className="planning-scroll" tabIndex={0} aria-label="按染缸分行的排产甘特图">
       <div className="planning-gantt" style={{minWidth:150+minTimelineWidth}}>
@@ -124,7 +123,9 @@ export default function ProductionGantt({plan, cards, batches=demoBatches, runni
                     const title=[cardNumber,batch.mark,batch.colorCode].join(' | ')
                     const dyeSequence=op.stage==='dye'?'减量 · 中和 · 染色':null
                     const dyeStart=dyeStarts.get(op.batchId)
-                    const dyeText='进缸 '+(Number.isFinite(dyeStart)?planningTime(dyeStart).format('M/D HH:mm'):'待排')
+                    const current=currentByCard?.get(cardNumber) || currentByCard?.get(cardNumber?.replace(/^PD/,'Y'))
+                    const step=!current || current.endsWith('发货') ? '未发货' : current
+                    const dyeText='进缸 '+(Number.isFinite(dyeStart)?planningTime(dyeStart).format('M/D HH:mm'):'待排')+' · '+step
                     const timing=planningTime(op.start).format('M/D HH:mm')+'–'+planningTime(op.end).format('M/D HH:mm')
                     const standardHours=op.standardHours ?? (op.end-op.start)
                     const label=['查看流程卡信息',title,'第'+batch.vatSequence+'缸',resource.name,dyeText,
@@ -168,6 +169,5 @@ export default function ProductionGantt({plan, cards, batches=demoBatches, runni
         })}
       </div>
     </div>
-    <div className="planning-gantt-footer"><Tag>24 小时连续生产</Tag><Tag>首缸 ≤ {maxFirstVatWaitHours} 小时进缸</Tag>点击甘特条查看流程卡信息，右键可开卡或查看工卡。</div>
   </>
 }

@@ -124,7 +124,7 @@ export default function TrialIssueDialog({order,orders,markForOrder,busy,onCance
           {tab==='history' && <div hidden={Boolean(recipe)}><TrialProcessLibrary key={order.id} groups={library} marks={marks} fabric={order.fabric}
             busy={busy} cardColumns={columns} onSelect={setRecipe} queryOpen={libraryQueryOpen}
             onQueryClose={()=>setLibraryQueryOpen(false)}/></div>}
-          {recipe ? <TrialProcessDetails recipe={recipe} busy={busy} onClose={()=>setRecipe(null)} onSync={editable?sync:undefined} onRecipe={setRecipeDetails}/> : tab!=='history' && <>
+          {recipe ? <TrialProcessDetails compare recipe={recipe} busy={busy} onClose={()=>setRecipe(null)} onSync={editable?sync:undefined} onRecipe={setRecipeDetails}/> : tab!=='history' && <>
             <div className="trial-process-search"><Input aria-label="查询工艺" allowClear value={query}
               onChange={event=>setQuery(event.target.value)} placeholder="搜索流程卡号、订字、品名或色号"/>
               <Button aria-pressed={similar} type={similar?'primary':'default'} onClick={()=>setSimilar(!similar)}>相似工艺查询</Button></div>

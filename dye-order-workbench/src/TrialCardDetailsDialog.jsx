@@ -46,15 +46,16 @@ export default function TrialCardDetailsDialog({order,record,orders,markForOrder
     {title:'序号',dataIndex:'index',width:50,onCell:grouped,align:'center'},
     {title:'工序',dataIndex:'name',width:105,onCell:grouped},
     {title:'工艺',dataIndex:'label',width:155},
-    {title:'设定',dataIndex:'setting',width:130,render:(value,row)=>row.label==='配方' && value
+    {title:'设定值',dataIndex:'setting',width:110,render:(value,row)=>row.label==='配方' && value
       ? <Button size="small" type="link" onClick={()=>setRecipe(value)} aria-label={'查看配方 '+value+' 详情'}>{value}</Button>:show(value)},
-    {title:'实际',dataIndex:'actual',width:130,render:show},
+    {title:'变更值',dataIndex:'changeValue',width:110,render:show},
     {title:'确认值',key:'confirmationValue',width:145,render:(_,row)=>{
       const value=draft[row.key] ?? savedValues[row.key] ?? (record ? row.actual : '')
       return onSaveValues ? <Input size="small" value={value ?? ''} disabled={busy}
         aria-label={row.name+' '+row.label+' 确认值'}
         onChange={event=>{const value=event.target.value;setDraft(previous=>({...previous,[row.key]:value}))}}/> : show(value)
     }},
+    {title:'实际值',dataIndex:'actual',width:110,render:show},
     {title:'备注',dataIndex:'note',width:130,onCell:grouped,render:show},
     {title:'绑定Y卡',width:125,onCell:grouped,render:()=> '—'},
     {title:'绑定Y卡实际工艺',width:145,render:()=> '—'},
@@ -83,7 +84,7 @@ export default function TrialCardDetailsDialog({order,record,orders,markForOrder
       <Tabs className="trial-card-process-tabs" size="small" defaultActiveKey="details" tabBarExtraContent={card.due?<span className="trial-card-details-due">计划完成时间：{card.due}</span>:null}
         items={[
           {key:'details',label:'工艺详情',children:<Table bordered size="small" pagination={false} rowKey="key" columns={columns}
-            dataSource={trialCardDetailRows(card)} scroll={{x:1395}} locale={{emptyText:'暂无工艺详情'}}/>},
+            dataSource={trialCardDetailRows(card)} scroll={{x:1465}} locale={{emptyText:'暂无工艺详情'}}/>},
           {key:'history',label:'工艺记录',children:<Table bordered size="small" pagination={false} rowKey={(_,index)=>index}
             dataSource={trialCardHistory(order)} columns={historyColumns} scroll={{x:800}} locale={{emptyText:'暂无工艺记录'}}/>},
         ]}/>
