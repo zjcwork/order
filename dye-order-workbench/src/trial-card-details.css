@@ -1,0 +1,75 @@
+.trial-card-detail-trigger { cursor:pointer; border-radius:3px; }
+.trial-card-detail-trigger:focus-visible { outline:2px solid #1677ff; outline-offset:4px; }
+.trial-card-detail-trigger:hover .trial-card-number { text-decoration:underline; }
+.trial-card-number { color:#1677ff; font-weight:600; }
+.trial-card-details-modal .ant-modal-body { max-height:calc(100vh - 170px); overflow-y:auto; }
+.trial-card-details-modal .ant-table-cell { white-space:normal; overflow-wrap:anywhere; }
+.trial-card-details-due,.trial-card-details-footnote { font-size:12px; color:#64748b; }
+@media(max-width:700px) { .trial-card-details-due { display:none; } }
+.trial-card-details-modal .requirement-cards {
+  grid-template-columns: minmax(0, 382px) minmax(0, 1fr);
+  gap: 10px;
+  margin-bottom: 10px;
+}
+@media (max-width: 800px) {
+  .trial-card-details-modal .requirement-cards { grid-template-columns: minmax(0, 1fr); }
+}
+.trial-card-details-modal .requirement-card { padding: 8px 10px; }
+.trial-card-details-modal .requirement-card > header { min-height: 22px; margin-bottom: 6px; }
+.trial-card-details-modal .requirement-basic .fiber-directions { max-width: 360px; }
+.trial-card-details-modal .requirement-basic .fiber-direction-stage {
+  grid-template-columns: minmax(0, 4fr) minmax(0, 5fr);
+  align-items: center;
+  gap: 8px;
+  padding: 6px;
+}
+.trial-card-details-modal .fiber-preview-values {
+  gap: 2px;
+  padding: 5px 8px;
+  font-size: 12px;
+}
+.trial-card-details-modal .fiber-preview-values ul { gap: 2px 8px; }
+.trial-card-details-modal .requirement-basic .fiber-direction-swatch {
+  aspect-ratio: auto;
+  grid-template-columns: 20% minmax(0, 1fr);
+  min-height: 146px;
+  max-height: none;
+  grid-template-rows: minmax(42px, 1fr) minmax(38px, auto) auto;
+  padding-block: 6px;
+}
+.trial-card-details-modal .fiber-annotation { margin-inline-end: 4px; }
+.trial-card-details-modal .fiber-width { width: calc(100% - 12px); }
+@container basic-card (max-width: 280px) {
+  .trial-card-details-modal .requirement-basic .fiber-direction-stage {
+    grid-template-columns: minmax(0, 1fr);
+  }
+}
+.trial-card-details-modal .finished-requirement-summary { gap: 8px; }
+@container requirements (min-width: 480px) {
+  .trial-card-details-modal .finished-requirement-summary:has(> section + section) {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+  }
+  .trial-card-details-modal .finished-requirement-section + .finished-requirement-section {
+    border-top: 0;
+    border-inline-start: 1px solid #e6eaf2;
+    padding-block-start: 0;
+    padding-inline-start: 12px;
+  }
+  .trial-card-details-modal .finished-requirement-section > dl {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .trial-card-details-modal .finished-requirement-section .requirement-value:nth-child(even) { border-left: 0; }
+  .trial-card-details-modal .finished-requirement-section .requirement-value + .requirement-value {
+    border-top: 1px solid #e6eaf0;
+  }
+}
+.trial-card-details-modal .finished-requirement-section h5 { margin-bottom: 4px; }
+.trial-card-details-modal .finished-requirement-section .requirement-value :is(dt, dd) { padding: 4px 8px; }
+.trial-card-details-modal .requirement-data-value { padding: 0 6px; }
+
+.trial-card-details-modal .trial-card-process-tabs > .ant-tabs-nav { margin-bottom: 6px; }
+.trial-card-details-modal .trial-card-process-tabs .ant-table.ant-table-small .ant-table-cell {
+  padding-block: 4px;
+  line-height: 1.4;
+}

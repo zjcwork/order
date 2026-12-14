@@ -67,8 +67,8 @@ function OrderContext({contexts}) {
   </details>
 }
 
-export default function RecipeVersionDetail({group}) {
-  const [selectedKey,setSelectedKey]=useState(null)
+export default function RecipeVersionDetail({group,initialVersionKey=null}) {
+  const [selectedKey,setSelectedKey]=useState(initialVersionKey)
   const [tab,setTab]=useState('materials')
   const versions=group.versions
   const version=versions.find(item=>item.key===selectedKey) || versions.find(item=>item.available) || versions[0]

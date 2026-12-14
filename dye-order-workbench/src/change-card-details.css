@@ -1,0 +1,35 @@
+.change-order { color:#2458b5; font-size:14px; }
+.change-due { color:#64748b; font-size:12px; }
+.change-card-details .ant-tabs-nav { margin-bottom:6px; }
+.change-card-details .ant-table.ant-table-small .ant-table-cell { padding:5px 4px; font-size:12px; }
+@media(max-width:650px){ .change-due { display:none; } }
+.change-process { font-variant-numeric:tabular-nums; padding-left:0; }
+.change-card-details .change-process .ant-table.ant-table-small .ant-table-cell {
+  padding:3px 4px;
+  line-height:1.45;
+  border-color:#d4dce7;
+}
+.change-process .ant-table-thead th.ant-table-cell { background:#edf1f6; color:#293954; }
+.change-process .ant-table-tbody td.change-index { position:relative; padding-left:14px !important; }
+.change-process td.change-index::before {
+  content:""; position:absolute; left:5px; top:-1px; bottom:0; width:1px; background:#abc5ff;
+}
+.change-process td.change-index::after {
+  content:""; position:absolute; left:1px; top:calc(50% - 4px); width:9px; height:9px;
+  background:white; border:1px solid #3674ee; border-radius:50%;
+}
+.change-process td:has(> .change-value) { background:#ffe9e5 !important; }
+.change-process .change-value { color:#bf211b; }
+.process-change-values { display:flex; align-items:center; gap:8px; color:#64748b; white-space:nowrap; font-variant-numeric:tabular-nums; }
+.process-change-values strong { color:#bf281e; background:#fff0ed; border-radius:4px; padding:1px 6px; }
+.process-change-group { display:grid; grid-template-columns:64px 1fr; gap:8px; align-items:center; margin-block:2px; }
+.process-change-group .process-change-values { display:grid; grid-template-columns:48px 1fr auto 1fr; gap:4px; align-items:center; font-size:12px; }
+.process-change-group .process-change-values > span:first-child { color:#344057; }
+.process-change-values + .process-change-values { margin-top:4px; padding-top:4px; border-top:1px solid #e8edf4; }
+.process-change-group .process-change-values strong { justify-self:start; }
+.review-diffs .process-change-values {
+  grid-template-columns: 1.6fr 1fr auto 1fr;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.review-diffs .process-change-group + .process-change-group { border-top: 1px solid #dce4ef; padding-top: 4px; }

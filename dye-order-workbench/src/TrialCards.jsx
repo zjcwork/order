@@ -9,6 +9,7 @@ import {owningOrder} from './trial-card-context'
 import {pendingProcessReview} from './order-management'
 import TrialIssueDialog from './TrialIssueDialog'
 import TrialIssuePrintDialog from './TrialIssuePrintDialog'
+import TrialCardDetailsDialog from './TrialCardDetailsDialog'
 
 export default function TrialCards({orders, markForOrder, reviewSearchInfo, tab, onTabChange, busy, onOpen, onSave, onSaveBatch, onLab}) {
   const [dialog,setDialog] = useState(null)
@@ -46,7 +47,7 @@ export default function TrialCards({orders, markForOrder, reviewSearchInfo, tab,
     if (action==='open' && trialState(order)!=='notice') return onOpen(order)
     if (action==='open') action='issue'
     if (action==='cut') return save('cut',order,{cut:!order.trialNotice?.cut})
-    setDialog({action,order,record:record || (order && currentInspection(order))})
+    setDialog({action,order,record:action==='cardDetails' ? record : record || (order && currentInspection(order))})
   }
 
   const {action,order,record,entries} = dialog || {}
@@ -65,6 +66,12 @@ export default function TrialCards({orders, markForOrder, reviewSearchInfo, tab,
     if (action==='inspect') onTabChange('confirm')
     if (action==='pass') onTabChange('done')
     if (action==='reject') onTabChange('running')
+    return true
+  }
+  async function saveConfirmationValues(values, proceed) {
+    const saved=await onSave('saveConfirmationValues',order,{recordId:record.id,values})
+    if (!saved) return false
+    setDialog({action:proceed?'confirmProcess':'confirmCardDetails',order:saved,record:currentInspection(saved)})
     return true
   }
   const props = {busy,order,record,onCancel:close,onSubmit:fields=>save(action,order,fields)}
@@ -88,6 +95,10 @@ export default function TrialCards({orders, markForOrder, reviewSearchInfo, tab,
         return saved
       }}/>}
     {printOrder && <TrialIssuePrintDialog order={printOrder} markForOrder={markForOrder} onCancel={()=>setPrintOrder(null)}/>}
+    {(action==='cardDetails' || action==='confirmCardDetails') && <TrialCardDetailsDialog
+      order={order} record={record} busy={busy} orders={orders} markForOrder={markForOrder} onCancel={close}
+      onSaveValues={action==='confirmCardDetails' ? saveConfirmationValues : undefined}
+      onConfirm={action==='confirmCardDetails' ? ()=>command('confirmProcess',order,record) : undefined}/>}
     {entries && action!=='print' && <TrialBatchDialog {...props} entries={entries}
       action={action} markForOrder={markForOrder} onSubmit={saveBatch}/>}
     {action==='inspect' && !entries && <TrialInspectionDialog {...props}/>}

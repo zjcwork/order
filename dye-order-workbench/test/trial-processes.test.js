@@ -7,24 +7,24 @@ test('开卡同步只选用配方工艺编码，保留前导零和后缀',()=>{
   const dye=newProcessStep('染色')
   dye.parameters[1].setting='02100-1'
   const result=prepareIssueStep(dye,'C0027')
-  assert.deepEqual(result.parameters.map(item=>item.setting),['C0027','02100-1'])
-  assert.equal(issueProcessSteps([result])[0].planned,'配方：C0027，工艺：02100-1')
+  assert.deepEqual(result.parameters.map(item=>item.setting),['C0027','02100-1','',''])
+  assert.equal(issueProcessSteps([result])[0].planned,'配方：C0027，一阶段工艺：02100-1')
   dye.parameters[1].setting='活性染色，浴比：1:8'
-  assert.deepEqual(prepareIssueStep(dye,'').parameters.map(item=>item.setting),['',''])
+  assert.deepEqual(prepareIssueStep(dye,'').parameters.map(item=>item.setting),['','','',''])
   assert.equal(prepareIssueStep(dye,'T123').parameters[0].setting,'')
   assert.equal(dye.parameters[0].setting,'')
 })
 
-test('染色开卡提供配方和工艺两项，保存后可分别沿用设定与实际内容',()=>{
+test('染色开卡提供配方和三个阶段工艺，保存后可分别沿用设定与实际内容',()=>{
   const step=newProcessStep('染色')
-  assert.deepEqual(step.parameters.map(item=>item.label),['配方','工艺'])
+  assert.deepEqual(step.parameters.map(item=>item.label),['配方','一阶段工艺','二阶段工艺','三阶段工艺'])
   step.parameters[0].setting='色料甲，色料乙；按批次称量'
   step.parameters[1].setting='升温，保温；水洗'
   const [saved]=issueProcessSteps([step])
   const recipe={details:[{...saved,actual:'配方：色料丙，色料丁；按实称量，工艺：先水洗，再保温'}]}
   const values=mode=>editableProcessSteps(recipe,mode)[0].parameters.map(item=>[item.label,item.setting])
-  assert.deepEqual(values('planned'),[['配方',step.parameters[0].setting],['工艺',step.parameters[1].setting]])
-  assert.deepEqual(values('actual'),[['配方','色料丙，色料丁；按实称量'],['工艺','先水洗，再保温']])
+  assert.deepEqual(values('planned'),[['配方',step.parameters[0].setting],['一阶段工艺',step.parameters[1].setting],['二阶段工艺',''],['三阶段工艺','']])
+  assert.deepEqual(values('actual'),[['配方','色料丙，色料丁；按实称量'],['一阶段工艺','先水洗，再保温'],['二阶段工艺',''],['三阶段工艺','']])
   assert.deepEqual(display('染色','配方','2 g/L',''),{label:'配方',setting:'2 g/L',actual:''})
 })
 
@@ -33,9 +33,24 @@ test('沿用旧染色卡时温度、浴比归入工艺，配方只带入已记�
     {label:'温度',setting:'80℃'},{label:'工艺',setting:'活性染色'},{label:'浴比',setting:'1:8'},
   ],actual:'温度 82℃，浴比 1:9'}]}
   const values=mode=>editableProcessSteps(recipe,mode)[0].parameters.map(item=>[item.label,item.setting])
-  assert.deepEqual(values('planned'),[['配方',''],['工艺','温度：80℃，活性染色，浴比：1:8']])
-  assert.deepEqual(values('actual'),[['配方',''],['工艺','温度：82℃，浴比：1:9']])
+  assert.deepEqual(values('planned'),[['配方',''],['一阶段工艺','温度：80℃，活性染色，浴比：1:8'],['二阶段工艺',''],['三阶段工艺','']])
+  assert.deepEqual(values('actual'),[['配方',''],['一阶段工艺','温度：82℃，浴比：1:9'],['二阶段工艺',''],['三阶段工艺','']])
   assert.equal(recipe.details[0].parameters[0].label,'温度')
+})
+
+test('三个阶段工艺分别选码并完整保存、回显和同步实际值',()=>{
+  const step=newProcessStep('染色')
+  const codes=['02100','02100B','0211-2']
+  codes.forEach((code,index)=>{step.parameters[index+1].setting=code})
+  const prepared=prepareIssueStep(step,'C0268')
+  const [saved]=issueProcessSteps([prepared])
+  const recipe={details:[{...saved,actual:'配方：C0268，一阶段工艺：0210，二阶段工艺：02100Y，三阶段工艺：0211'}]}
+  assert.deepEqual(editableProcessSteps(recipe)[0].parameters.map(item=>item.setting),['C0268',...codes])
+  assert.deepEqual(editableProcessSteps(recipe,'actual')[0].parameters.map(item=>item.setting),['C0268','0210','02100Y','0211'])
+  assert.deepEqual(prepareIssueStep(editableProcessSteps(recipe)[0],'C0310').parameters.map(item=>item.setting),['C0310',...codes])
+  step.parameters[2].setting='错误编码'
+  assert.equal(prepareIssueStep(step).parameters[2].setting,'')
+  assert.equal(display('染色','二阶段工艺','02100B').setting,'02100B')
 })
 
 test('平蒸工序使用参考工艺卡的温度和车速允差',()=>{

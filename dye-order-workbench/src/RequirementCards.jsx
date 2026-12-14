@@ -17,8 +17,8 @@ function RequirementSummary({group,values}) {
   </div>
 }
 
-export default function RequirementCards({groups,values,active,onSelect,readOnly,renderFields}) {
-  return <div className="requirement-cards">{groups.map(group=>{
+export default function RequirementCards({groups,values,active,onSelect,readOnly,renderFields,children}) {
+  return <div className="requirement-cards">{children}{groups.map(group=>{
     const expanded=group.key==='basic' && active===group.key
     const action=readOnly?'查看':'编辑'
     return <section className={'requirement-card requirement-'+group.key+(expanded?' expanded':'')} key={group.key} data-check-group={group.key} aria-label={group.title}>

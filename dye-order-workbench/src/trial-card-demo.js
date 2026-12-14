@@ -23,6 +23,11 @@ const finishedSpecs = {
   '色织清洗纬弹':{finishedWidth:'150–155 cm',finishedWeight:'230 ± 5 g/m²',shrinkage:'≤3%'},
 }
 
+export function demoFabricRequirements(fabric) {
+  return withDemoSizing({fabric,width:157,weight:210,blend:fabricSpecs[fabric]?.composition,
+    ...(finishedSpecs[fabric] ?? finishedSpecs['T/R纬弹']),finish:'柔软定型'})
+}
+
 const issuedDemoRecipes={'DY-DEMO-TRIAL-001':'C261130001','DY-DEMO-TRIAL-003':'C261130003'}
 const demoOrderId=index=>'DY-DEMO-TRIAL-'+String(index+1).padStart(3,'0')
 const demoSampling={

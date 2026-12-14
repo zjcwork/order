@@ -1,4 +1,4 @@
-import {parameterKey,usesRecipeProcess} from './process-parameters.js'
+import {isRecipeMethod,parameterKey,usesRecipeProcess} from './process-parameters.js'
 import {owningOrder,trialCardViews} from './trial-card-context.js'
 
 export const recipeProcessCodes=['0210','02100','02100-1','02100B','02100Y','0210B','0210BH','0210Y','0211','0211-2']
@@ -8,7 +8,7 @@ export function prepareIssueStep(step,recipeNo='') {
   const issued=String(recipeNo || '').trim()
   return {...step,parameters:step.parameters.map(item=>{
     if (item.label==='配方') return {...item,setting:/^c[^\s]+$/i.test(issued)?issued:''}
-    if (item.label==='工艺' && !recipeProcessCodes.includes(item.setting)) return {...item,setting:''}
+    if (isRecipeMethod(item.label) && !recipeProcessCodes.includes(item.setting)) return {...item,setting:''}
     return item
   })}
 }

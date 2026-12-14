@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {buildOrderTracking} from '../src/order-management.js'
-import {buildRecipeRegister,matchesRecipe,recipeDifferences} from '../src/recipe-register.js'
+import {buildRecipeRegister,findRecipeDetails,matchesRecipe,recipeDifferences} from '../src/recipe-register.js'
 import {trialCardDemoOrders} from '../src/trial-card-demo.js'
 
 const track=orders=>buildOrderTracking(orders,new Map(orders.map(order=>[order.id,{marks:[order.mark]}])))
@@ -19,6 +19,9 @@ test('按配方号归档多个版本；相同订字和色号的不同配方各�
   assert.ok(matchesRecipe(groups[0],{term:'c100v10'}))
   assert.ok(matchesRecipe(groups[0],{term:'只登记配方号的订字'}))
   assert.ok(!matchesRecipe(groups[1],{term:'c100'}))
+  assert.equal(findRecipeDetails(groups,' c100 ').group,groups[0])
+  assert.equal(findRecipeDetails(groups,'c100v2').versionKey,groups[0].versions.find(version=>version.revision===2).key)
+  assert.equal(findRecipeDetails(groups,'C1000').group,undefined)
 })
 
 test('按流程卡、DM、类型和创建日期查询，变更对比只取所选版本的材料差异',()=>{

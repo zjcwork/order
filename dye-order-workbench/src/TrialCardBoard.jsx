@@ -239,9 +239,18 @@ function boardColumns(tab, {offset,now,busy,onCommand,inline,processReview}) {
       {act(row,'processReview','工艺审核')}{issue(row)}
     </div>,{...orderCell,fixed:'right'}),
   ]
-  const identity = column('流程卡号 / 订字 / 品名',['notice','running'].includes(tab)?238:176,row=><div className="trial-card-identity">
-    {row.cardId && <Button type="link" size="small" className="order-code" disabled={busy}
-      onClick={()=>onCommand('open',row.order)} title="查看原流程卡">{row.cardId}</Button>}
+  const identity = column('流程卡号 / 订字 / 品名',['notice','running'].includes(tab)?238:176,row=><div className={'trial-card-identity'+(tab==='running'?' trial-card-detail-trigger':'')}
+    role={tab==='running'?'button':undefined} tabIndex={tab==='running' && !busy?0:undefined}
+    aria-label={tab==='running'?'查看流程卡 '+row.cardId+' 详情':undefined} aria-disabled={tab==='running'?busy:undefined}
+    onClick={tab==='running'?event=>{event.stopPropagation();if(!busy)onCommand('cardDetails',row.order)}:undefined}
+    onKeyDown={tab==='running'?event=>{if(event.key==='Enter' || event.key===' '){event.preventDefault();event.stopPropagation();if(!busy)onCommand('cardDetails',row.order)}}:undefined}>
+    {row.cardId && (tab==='running'?<span className="trial-card-number">{row.cardId}</span>:<Button type="link" size="small" className="order-code" disabled={busy}
+      onClick={event=>{
+        if (!processReview) return onCommand('open',row.order)
+        event.stopPropagation()
+        onCommand(tab==='confirm'?'confirmCardDetails':'cardDetails',row.order,row.record)
+      }} aria-label={processReview?'查看流程卡 '+row.cardId+' 详情':undefined}
+      title="查看原流程卡">{row.cardId}</Button>)}
     {processReview
       ? <OrderMarkCell order={row.order}><Marks row={row}/></OrderMarkCell>
       : <Marks row={row}/>}
@@ -323,7 +332,7 @@ function boardColumns(tab, {offset,now,busy,onCommand,inline,processReview}) {
     ]),
     column('操作',tab==='inspect'?142:tab==='confirm'?112:76,row=>tab==='inspect' ? <>
       <InlineInspectionActions row={row} inline={inline} busy={busy}/>{retry(row)}</> : <div className="trial-actions">
-      {tab === 'confirm' && (processReview ? act(row,'confirmProcess','确认工艺','确认本次工艺') : act(row,'confirm','工艺确认','确认本次工艺'))}
+      {tab === 'confirm' && (processReview ? act(row,'confirmCardDetails','确认工艺','查看 T 卡并确认本次工艺') : act(row,'confirm','工艺确认','确认本次工艺'))}
       {tab !== 'done' && retry(row)}
       {tab==='done' && row.record && act(row,'print','打印','打印本次验收记录')}
     </div>,pinned),

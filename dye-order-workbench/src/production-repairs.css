@@ -1,0 +1,38 @@
+.order-workspace .repair-search .query-field .ant-input-affix-wrapper {width: clamp(158px, 14cqw, 215px);}
+.order-workspace .repair-search .query-dates .ant-picker {width: 264px; max-width: 100%;}
+.order-workspace .repair-search .query-actions {margin-inline-start: auto;}
+.order-reference-layout > .repair-board.ant-card > .ant-card-body {min-height: calc(100dvh - var(--module-header) - 75px);}
+.repair-board .panel-head .head-buttons {display: flex; align-items: center; flex-wrap: wrap; gap: 8px;}
+.repair-board .repair-actions {display: flex; align-items: center; justify-content: center; gap: 12px;}
+.repair-board .ant-table-cell .ant-btn-link {padding-inline: 0; height: auto;}
+.repair-board .ant-table-cell .ant-tag {margin: 0; max-width: 100%; white-space: normal; overflow-wrap: anywhere;}
+.repair-board.repair-expanded {position: fixed; inset: 0; z-index: 99; overflow: auto;}
+.order-reference-layout > .repair-board.ant-card.repair-expanded > .ant-card-body {min-height: 100%;}
+.workspace-layout .order-reference-layout .repair-board.repair-roomy .table-wrap .ant-table-tbody > tr > td {padding-block: 13px !important;}
+.repair-card-info {background: #f4f8ff; padding: 8px 10px; margin: -10px 0 16px; border-radius: 4px; color: #405474;}
+.repair-info {margin: 14px 0 24px;}
+.repair-batch {max-height: 180px; overflow: auto; padding-left: 20px;}
+.repair-history.ant-timeline .ant-timeline-item {padding-bottom: 12px;}
+.repair-history.ant-timeline .ant-timeline-item:last-child {padding-bottom: 0;}
+.repair-hint {font-size: 12px; color: #64748b; overflow-wrap: anywhere;}
+@container orders (max-width: 1000px) {
+  .order-reference-layout > .repair-board.ant-card > .ant-card-body {min-height: calc(100dvh - var(--module-header) - 117px);}
+}
+@container orders (max-width: 700px) {
+  .order-workspace .repair-search .query-field .ant-input-affix-wrapper {width: 100%;}
+  .order-reference-layout > .repair-board.ant-card > .ant-card-body {min-height: auto;}
+  .order-workspace .repair-search .query-dates .ant-picker {width: 100%;}
+  .order-workspace .repair-board .panel-head .head-buttons {margin-inline-start: 0;}
+  .repair-board .order-status-filter {width: 100%; overflow-x: auto;}
+  .repair-board .ant-table-cell-fix-right {position: static !important;}
+  .repair-board .ant-table-cell-fix-right-first::after {display: none;}
+}
+@container orders (max-width: 1220px) {
+  .workspace-layout .order-reference-layout .repair-board .table-wrap .ant-table-cell {
+    padding-inline: 5px !important;
+    font-size: 12px;
+  }
+  .repair-board .ant-table-cell .ant-btn-link {font-size: 12px;}
+  .repair-board .repair-actions {gap: 6px;}
+  .repair-board .ant-table-cell .ant-tag {padding-inline: 3px;}
+}

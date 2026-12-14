@@ -4,9 +4,10 @@ import {act, stageOf} from '../src/workflow.js'
 import {applyTrialAction, trialState, isCardOpenOverDay} from '../src/trial-cards.js'
 import {persistTrialBatch, storeKey} from '../src/data.js'
 import {trialCardViews,updateSelectedTrial} from '../src/trial-card-context.js'
-import {trialProcessSources} from '../src/trial-processes.js'
+import {issueProcessSteps,trialProcessSources} from '../src/trial-processes.js'
 import {buildOrderTracking,pendingProcessReview} from '../src/order-management.js'
 import {productionProgress} from '../src/order-production-progress.js'
+import {confirmationProcessSteps} from '../src/trial-card-details.js'
 
 const production = {name:'周岚', role:'生产科'}
 const execution = {name:'沈悦', role:'带布执行'}
@@ -329,4 +330,23 @@ test('同一订单的不同验收轮次可一起登记打印，保持各自的�
   await assert.rejects(persistTrialBatch(entries,'print',entries.map(({record})=>({recordId:record.id})),sales,storage),
     {name:'OrderConflict'})
   assert.equal(storage.writes,1)
+})
+
+test('待确认的参数可以保存到本次验收，原实际值和验收状态不变',()=>{
+  const pending=applyTrialAction(finish(),'inspect',inspection,execution,time)
+  const record=pending.card.inspections[0]
+  const fields={recordId:record.id,values:{'0-0':'调整值'}}
+  const saved=applyTrialAction(pending,'saveConfirmationValues',fields,production,time)
+  assert.equal(trialState(saved),'confirm')
+  assert.deepEqual(saved.card.inspections[0].confirmationValues,fields.values)
+  assert.deepEqual(saved.card.inspections[0].snapshot,record.snapshot)
+  assert.throws(()=>applyTrialAction(pending,'saveConfirmationValues',{...fields,recordId:'旧记录'},production,time))
+})
+
+test('确认工艺使用保存的确认值，其他参数默认来自实际工艺',()=>{
+  const card={steps:[{name:'预定型',planned:'温度：205℃，落布门幅：150cm',actual:'温度：200℃，落布门幅：148cm'}]}
+  const [step]=issueProcessSteps(confirmationProcessSteps(card,{'0-0':'202℃'}))
+  assert.match(step.planned,/202℃/)
+  assert.match(step.planned,/148cm/)
+  assert.doesNotMatch(step.planned,/205℃|150cm/)
 })

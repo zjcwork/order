@@ -2,7 +2,7 @@ import dayjs from 'dayjs'
 import {orderColors} from './confirmation.js'
 import {colorFlowGroups,summarizeFlowProgress,trialOperation} from './order-production-progress.js'
 import {buildProcessLibrary,processPlanSignature} from './process-library.js'
-import {editableProcessSteps,usesRecipeProcess} from './process-parameters.js'
+import {editableProcessSteps,isRecipeMethod,usesRecipeProcess} from './process-parameters.js'
 import {trialState} from './trial-cards.js'
 import {currentInspection} from './trial-cycle.js'
 import {trialCardViews} from './trial-card-context.js'
@@ -106,7 +106,8 @@ function routeRecord(order,source,versions) {
   return {...source,processVersion:version?.label || '',processKey:version?.key,reworked:version?.reworked,
     colorLabel:source.colorIndex!=null ? source.colorCode || source.color || '第 '+(source.colorIndex+1)+' 色'
       : unique(orderColors(order).map(line=>line.colorCode || line.color)).join(' / '),
-    recipeNos:unique(values('配方').map(recipeNumber)),methods:unique(values('工艺'))}
+    recipeNos:unique(values('配方').map(recipeNumber)),
+    methods:unique(recipeSteps.flatMap(step=>step.parameters.filter(item=>isRecipeMethod(item.label)).map(item=>item.setting)))}
 }
 
 export function buildOrderTracking(orders,searchInfo,now=Date.now()) {

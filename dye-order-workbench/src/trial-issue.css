@@ -102,3 +102,4 @@
   .trial-card-print .ant-table { font-size: 10pt; }
   .trial-card-print tr { break-inside: avoid; }
 }
+.trial-recipe-link.ant-btn { max-width: 100%; height: auto; padding: 0; white-space: normal; overflow-wrap: anywhere; }

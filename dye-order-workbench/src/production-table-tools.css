@@ -1,0 +1,3 @@
+.work-tools {display: flex; align-items: center; gap: 3px; border-left: 1px solid #dce3ed; padding-left: 6px;}
+.work-tools .ant-btn {color: #526177; width: 27px; padding: 0;}
+.work-column-options {display: grid; grid-template-columns: 1fr 1fr; gap: 8px;}

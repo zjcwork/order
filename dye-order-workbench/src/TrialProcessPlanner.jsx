@@ -1,7 +1,7 @@
 import React,{useState} from 'react'
 import {Button,Dropdown,Form,Input,Select} from 'antd'
 import {DownOutlined,PlusCircleFilled} from '@ant-design/icons'
-import {newProcessStep,processMeasurement,processNames,usesRecipeProcess} from './process-parameters'
+import {isRecipeMethod,newProcessStep,processMeasurement,processNames,usesRecipeProcess} from './process-parameters'
 import {recipeProcessCodes,prepareIssueStep} from './trial-processes'
 
 const recipeProcessOptions=recipeProcessCodes.map(value=>({label:value,value}))
@@ -16,12 +16,15 @@ function SettingInput({value='',process,label,...inputProps}) {
     }}/>
 }
 
-function SettingCell({rowName,parameterIndex,field,label,process,busy,setting}) {
+function SettingCell({rowName,parameterIndex,field,label,process,busy,setting,onRecipe}) {
   if (usesRecipeProcess(process) && field==='setting') {
-    if (label==='配方') return <td><span aria-label={'工序 '+(rowName+1)+' 配方号'}>{setting || '配方未出'}</span></td>
-    if (label==='工艺') return <td><Form.Item name={[rowName,'parameters',parameterIndex,field]}
+    if (label==='配方') return <td>{setting && onRecipe
+      ? <Button type="link" size="small" className="trial-recipe-link" disabled={busy}
+        aria-label={'查看配方 '+setting+' 详情'} onClick={()=>onRecipe(setting)}>{setting}</Button>
+      : <span aria-label={'工序 '+(rowName+1)+' 配方号'}>{setting || '配方未出'}</span>}</td>
+    if (isRecipeMethod(label)) return <td><Form.Item name={[rowName,'parameters',parameterIndex,field]}
       getValueProps={value=>({value:value || undefined})}>
-      <Select aria-label={'工序 '+(rowName+1)+' 配方工艺编码'} placeholder="选择编码" size="small"
+      <Select aria-label={'工序 '+(rowName+1)+' '+(label==='工艺'?'配方工艺':label)+'编码'} placeholder="选择编码" size="small"
         showSearch allowClear disabled={busy} popupMatchSelectWidth={false} options={recipeProcessOptions}/>
     </Form.Item></td>
   }
@@ -31,7 +34,7 @@ function SettingCell({rowName,parameterIndex,field,label,process,busy,setting}) 
   </Form.Item>}</td>
 }
 
-export default function TrialProcessPlanner({name='steps',busy,recipeNo}) {
+export default function TrialProcessPlanner({name='steps',busy,recipeNo,onRecipe}) {
   const form=Form.useFormInstance()
   const steps=Form.useWatch(values=>values[name],{form,preserve:true}) || []
   return <Form.List name={name} rules={[{validator:(_,rows)=>rows?.length
@@ -80,7 +83,7 @@ export default function TrialProcessPlanner({name='steps',busy,recipeNo}) {
                 </Form.Item></td>
               </>}
               <td>{processMeasurement(step.name,parameter.label,parameter.setting).label}</td>
-              <SettingCell rowName={index} parameterIndex={pi} field="setting" label={parameter.label} setting={parameter.setting} process={step.name} busy={busy}/>
+              <SettingCell rowName={index} parameterIndex={pi} field="setting" label={parameter.label} setting={parameter.setting} process={step.name} busy={busy} onRecipe={onRecipe}/>
               <td>{processMeasurement(step.name,parameter.finishedItem,parameter.finishedSetting).label}</td>
               <SettingCell rowName={index} parameterIndex={pi} field="finishedSetting" label={parameter.finishedItem} process={step.name} busy={busy}/>
             </tr>)}</tbody>

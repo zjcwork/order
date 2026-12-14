@@ -2,7 +2,7 @@ import React, {useEffect,useMemo,useRef,useState} from 'react'
 import {createRoot} from 'react-dom/client'
 import {App as AntApp, Avatar, Badge, Button, Card, ConfigProvider, Drawer, Empty, Input, Modal, Pagination, Popover, Select, Table, Tag, message} from 'antd'
 import zhCN from 'antd/locale/zh_CN'
-import {AuditOutlined, AppstoreOutlined, BellOutlined, BgColorsOutlined, CalendarOutlined, CheckSquareOutlined, ContainerOutlined, DatabaseOutlined, FileTextOutlined, HistoryOutlined, IdcardOutlined, MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined, PlusOutlined, QuestionCircleOutlined, RightOutlined, SearchOutlined, ThunderboltFilled} from '@ant-design/icons'
+import {AuditOutlined, AppstoreOutlined, BellOutlined, BgColorsOutlined, CalendarOutlined, CheckSquareOutlined, ContainerOutlined, DatabaseOutlined, FileTextOutlined, HistoryOutlined, IdcardOutlined, MenuFoldOutlined, MenuOutlined, MenuUnfoldOutlined, PlusOutlined, QuestionCircleOutlined, RightOutlined, SearchOutlined, ToolOutlined, ThunderboltFilled} from '@ant-design/icons'
 import dayjs from 'dayjs'
 import 'dayjs/locale/zh-cn'
 import 'antd/dist/reset.css'
@@ -20,6 +20,11 @@ import OrderMarkCell from './OrderMarkCell'
 import {SampleTypeFilterMenu} from './SampleTypeFilter'
 import OrderStatusFilter from './OrderStatusFilter'
 import OrderManagement from './OrderManagement'
+import ProductionPlanning from './ProductionPlanning'
+import ProductionReview from './ProductionReview'
+import WorkCardQuery from './WorkCardQuery'
+import ProductionRepairs from './ProductionRepairs'
+import ProductionChangeBoard from './ProductionChangeBoard'
 import RecipeHistoryBoard from './RecipeHistoryBoard'
 import {defaultOrderQuery,emptyOrderQuery,filterBySampleType,groupColorReviews,matchesOrderQuery,orderColorRows,orderSearchInfo} from './order-query'
 import { checks, displayPlanBath, reportedColorQuantity } from './confirmation'
@@ -42,17 +47,35 @@ import './order-workspace.css'
 import './application-theme.css'
 
 dayjs.locale('zh-cn')
-const pages={...warehousePages,orders:'订单确认','order-management':'订单查询','color-review':'颜色审核',workflow:'工艺审核','trial-cards':'带布卡','recipe-history':'配方履历',clients:'客户档案',colors:'色样档案',history:'操作记录'}
+const pages={...warehousePages,orders:'订单确认','order-management':'订单查询','color-review':'颜色审核',workflow:'工艺审核','trial-cards':'带布卡','production-review':'工段工艺审核','production-planning':'排产计划','production-changes':'变更管理','work-card-query':'工卡查询','production-repairs':'回修管理','recipe-history':'配方履历',clients:'客户档案',colors:'色样档案',history:'操作记录'}
 function pageFromLocation() {
   const key = window.location.hash.slice(1)
   if(key==='warehouse') return 'receiving'
   return Object.hasOwn(pages,key) ? key : 'orders'
 }
-const navGroups=[['订单管理',[['orders',FileTextOutlined],['color-review',BgColorsOutlined],['workflow',AuditOutlined],['order-management',AppstoreOutlined]]],['仓库管理',[['inbound',ContainerOutlined,'白坯入库'],['stock',DatabaseOutlined],['writeoff',CheckSquareOutlined]]],['生产管理',[['trial-cards',IdcardOutlined]]],['试样管理',[['recipe-history',HistoryOutlined]]],['工作记录',[['history',HistoryOutlined]]]]
+const productionCardPages=[['production-review',AuditOutlined],['production-changes',AuditOutlined],['production-repairs',ToolOutlined],['work-card-query',SearchOutlined]]
+const navGroups=[['订单管理',[['orders',FileTextOutlined],['color-review',BgColorsOutlined],['workflow',AuditOutlined],['order-management',AppstoreOutlined]]],['仓库管理',[['inbound',ContainerOutlined,'白坯入库'],['stock',DatabaseOutlined],['writeoff',CheckSquareOutlined]]],['生产管理',[['production-planning',CalendarOutlined],['trial-cards',IdcardOutlined],...productionCardPages]],['试样管理',[['recipe-history',HistoryOutlined]]],['工作记录',[['history',HistoryOutlined]]]]
 const navigationGroupFor = page => navGroups.find(([title,items])=>
   items.some(([key])=>key===page) || (title==='订单管理' && ['clients','colors'].includes(page)) ||
   (title==='仓库管理' && Object.hasOwn(warehousePages,page)))
 const initialOrders=()=>{try{return {records:readOrders()}} catch{return {records:[],failed:true}}}
+
+function ProductionCardMenu({page,mini,go}) {
+  const active=productionCardPages.some(([key])=>key===page)
+  const [expanded,setExpanded]=useState(true)
+  useEffect(()=>{if(active)setExpanded(true)},[active])
+  return <>
+    {!mini && <button className="nav-item" title="量产卡" aria-expanded={expanded}
+      onClick={()=>setExpanded(!expanded)}>
+      <IdcardOutlined/><span>量产卡</span>
+    </button>}
+    {(mini || expanded) && productionCardPages.map(([key,Icon])=>
+      <button key={key} title={pages[key]} className={'nav-item '+(page===key?'active':'')}
+        style={mini?undefined:{paddingInlineStart:32}} aria-current={page===key?'page':undefined} onClick={()=>go(key)}>
+        <Icon/><span>{pages[key]}</span>
+      </button>)}
+  </>
+}
 
 function Sidebar({page,go,help,mini,toggle}) {
   const [title,items] = navigationGroupFor(page)
@@ -60,6 +83,8 @@ function Sidebar({page,go,help,mini,toggle}) {
     <div className="module-sidebar-heading"><strong>{title}</strong><button className="collapse" onClick={toggle}
       aria-label={mini?'展开导航':'收起导航'}>{mini?<MenuUnfoldOutlined/>:<MenuFoldOutlined/>}</button></div>
     <nav className="side-nav" aria-label={title+'菜单'}>{items.map(([key,Icon,label=pages[key]])=>
+      productionCardPages.some(([item])=>item===key) ?
+        (key===productionCardPages[0][0] && <ProductionCardMenu key={key} page={page} mini={mini} go={go}/>) :
       <button title={label} key={key} onClick={()=>go(key)} aria-current={page===key?'page':undefined}
         className={'nav-item '+(page===key?'active':'')}><Icon/><span>{label}</span></button>)}</nav>
     <div className="side-bottom"><button className="help-link" onClick={help} title="使用帮助"><QuestionCircleOutlined/><span>使用帮助</span></button>
@@ -85,6 +110,8 @@ function Workbench(){
   const updateLots=lots=>setLotState({lots})
   const [page,setPage]=useState(pageFromLocation),[mobileNav,setMobileNav]=useState(false),[mini,setMini]=useState(false)
   const [modulePages,setModulePages]=useState({})
+  const [productionPlan,setProductionPlan]=useState(null)
+  const [workCardEdits,setWorkCardEdits]=useState({})
   const activeModule=navigationGroupFor(page)[0]
   const colorReview=page==='color-review'
   const processReview=page==='workflow'
@@ -307,8 +334,8 @@ function Workbench(){
           onClick={()=>go(modulePages[title] || items[0][0])}>{title}</button>)}</nav>
       <div className="top-actions"><span className="header-role" aria-label="当前岗位">{workbenchActor.role}</span><CalendarOutlined/><span>{dayjs().format('YYYY年M月D日')}<span className="weekday">{dayjs().format('dddd')}</span></span><i/><Popover placement="bottomRight" trigger="click" open={notice} onOpenChange={setNotice} title="加急订单提醒" content={<div className="notice-list">{urgent.length?urgent.slice(0,5).map(o=><button key={o.id} onClick={()=>openOrder(o)}><span><b>{o.client}</b> · {o.fabric}<small>{o.id} · {o.factoryDue||o.due||'交期待补充'}</small></span><RightOutlined/></button>):'暂无待处理的加急订单'}</div>}><button className="notification" aria-label="订单提醒"><Badge dot={urgent.length>0} color="#7282ef"><BellOutlined/></Badge></button></Popover></div></header>
     <div className="main-shell">
-    <main className={showOrderList?'order-workspace order-reference-layout':processReview || page==='order-management' ? 'order-workspace' : undefined}>{heroInfo[page] && <section className="hero"><div className="hero-text"><div className="eyebrow"><i/>{heroInfo[page][0]}</div><h1>{pages[page]}</h1><p>{heroInfo[page][1]}</p></div><FabricArt/></section>}
-    {page==='recipe-history'?<RecipeHistoryBoard orders={orders} searchInfo={searchInfo}/>:page==='order-management'?<OrderManagement orders={orders} lots={lots} searchInfo={searchInfo}/>:showTrialBoard?<TrialCards key={page} orders={orders} reviewSearchInfo={processReview?searchInfo:undefined} markForOrder={order=>searchInfo.get(order.id)?.marks || []}
+    <main className={showOrderList || (page!=='production-review' && productionCardPages.some(([key])=>key===page))?'order-workspace order-reference-layout':processReview || page==='order-management' ? 'order-workspace' : undefined}>{heroInfo[page] && <section className="hero"><div className="hero-text"><div className="eyebrow"><i/>{heroInfo[page][0]}</div><h1>{pages[page]}</h1><p>{heroInfo[page][1]}</p></div><FabricArt/></section>}
+    {page==='production-review'?<ProductionReview/>:page==='production-changes'?<ProductionChangeBoard/>:page==='production-repairs'?<ProductionRepairs plan={productionPlan} edits={workCardEdits}/>:page==='work-card-query'?<WorkCardQuery plan={productionPlan} edits={workCardEdits} onEdit={setWorkCardEdits}/>:page==='production-planning'?<ProductionPlanning value={productionPlan} onChange={setProductionPlan}/>:page==='recipe-history'?<RecipeHistoryBoard orders={orders} searchInfo={searchInfo}/>:page==='order-management'?<OrderManagement orders={orders} lots={lots} searchInfo={searchInfo}/>:showTrialBoard?<TrialCards key={page} orders={orders} reviewSearchInfo={processReview?searchInfo:undefined} markForOrder={order=>searchInfo.get(order.id)?.marks || []}
       tab={boardTab} onTabChange={setBoardTab} busy={busy} onOpen={openOrder}
       onSave={saveTrial} onSaveBatch={saveTrialBatch} onLab={()=>go('color-review')}/>:warehousePages[page]?(lotState.error?<div role="alert">{lotState.error}</div>:<Warehouse key={page} page={page} go={go} lots={lots} orders={orders} onLots={updateLots} onOrders={setOrders} customers={[...new Set([...customerNames,...lots.map(l=>l.client).filter(Boolean)])]} actor={workbenchActor.name} api={api} onReport={lot=>setEditor({order:null,lot})}/>):showOrderList?<>
       <OrderSearch value={inputs} onChange={setInputs} onReset={clear} salesNames={salesNames} customerNames={customerNames}

@@ -1,11 +1,14 @@
 const shaping=['温度(±2°C)','车速(±2m/min)','上超喂','下超喂']
 const dimensions=['进布门幅(±1.5cm)','落布门幅(±1.5cm)','四面弹烫缩率','克重']
 const recipeFields=['配方','工艺']
+export const processStageLabels=['一阶段工艺','二阶段工艺','三阶段工艺']
+const dyeRecipeFields=['配方',...processStageLabels]
+export const isRecipeMethod=label=>label==='工艺' || processStageLabels.includes(label)
 const schemas={
   白坯发货:[[],[]],订边缝纫:[[],[]],成品收货:[['收货匹数米数'],[]],
   平蒸:[['温度(±3°C)','车速(±2m/min)'],['落布门幅']],
   减量:[recipeFields,['减量后门幅','刻盘重量','克重']],
-  中和:[['工艺说明'],[]],染色:[recipeFields,[]],
+  中和:[['工艺说明'],[]],染色:[dyeRecipeFields,[]],
   生坯定型:[shaping,dimensions],预定型:[shaping,dimensions],
   上油定型:[['温度(±2°C)','车速(±2m/min)','硅油','柔软','浓度(±5g/L)'],['进布门幅(±1.5cm)','落布门幅(±1.5cm)','克重']],
   烘干定型:[shaping,['进布门幅(±1.5cm)','落布门幅(±1.5cm)','克重','四面弹烫缩率']],
@@ -13,7 +16,7 @@ const schemas={
   冷堆:[['工艺说明'],[]],磨毛:[['车速','道数'],['落布门幅']],水洗:[['温度','时间'],[]],
 }
 export const processNames=Object.keys(schemas)
-export const usesRecipeProcess=name=>schemas[name]?.[0]===recipeFields
+export const usesRecipeProcess=name=>schemas[name]?.[0]===recipeFields || schemas[name]?.[0]===dyeRecipeFields
 export const parameterKey=label=>String(label || '').replace(/[（(].*?[）)]/g,'').trim()
 
 const unitAliases=new Map([
@@ -34,7 +37,7 @@ function measurementValue(value) {
 // Only format the displayed cells. Copied recipes retain the recorded values and units.
 export function processMeasurement(process,label,setting='',actual='') {
   const original={label,setting,actual}
-  if (!label || label==='工艺说明' || (usesRecipeProcess(process) && recipeFields.includes(label))) return original
+  if (!label || label==='工艺说明' || (usesRecipeProcess(process) && (label==='配方' || isRecipeMethod(label)))) return original
   const key=parameterKey(label)
   const standard=schemas[process]?.flat().find(item=>parameterKey(item)===key)
   const annotation=text=>text?.match(/[（(]([^()（）]+)[）)]$/)?.[1]
@@ -66,7 +69,7 @@ function parse(text,process) {
   if (usesRecipeProcess(process)) {
     if (source===process) return []
     // Keep punctuation inside a recipe or method until the next named field.
-    const [prefix,...fields]=source.split(/(?:^|[，,；;\n])\s*(配方|工艺|完成品设定|完成品|减量后门幅|刻盘重量|克重)\s*[：:=]\s*/)
+    const [prefix,...fields]=source.split(/(?:^|[，,；;\n])\s*(配方|一阶段工艺|二阶段工艺|三阶段工艺|工艺|完成品设定|完成品|减量后门幅|刻盘重量|克重)\s*[：:=]\s*/)
     if (fields.length) {
       const rows=parse(prefix)
       for (let i=0;i<fields.length;i+=2) rows.push({label:fields[i],setting:fields[i+1].trim()})
@@ -94,20 +97,19 @@ function legacyParameters(step) {
   }))
 }
 
-function recipeParameters(parameters) {
-  const recipe=[]
-  const method=[]
+function recipeParameters(parameters,process) {
+  const fields=process==='染色'?dyeRecipeFields:recipeFields
+  const values=new Map(fields.map(label=>[label,[]]))
+  const firstMethod=fields[1]
   const outputs=[]
   for (const {label,setting,finishedItem,finishedSetting} of parameters) {
     if (finishedItem) outputs.push({finishedItem,finishedSetting})
     if (!setting) continue
-    if (label==='配方') recipe.push(setting)
-    else if (!label || label==='工艺' || label==='工艺说明') method.push(setting)
-    else method.push(label+'：'+setting)
+    if (values.has(label)) values.get(label).push(setting)
+    else if (!label || label==='工艺' || label==='工艺说明') values.get(firstMethod).push(setting)
+    else values.get(firstMethod).push(label+'：'+setting)
   }
-  const rows=recipeFields.map(label=>({label,setting:'',finishedItem:'',finishedSetting:''}))
-  rows[0].setting=recipe.join('，')
-  rows[1].setting=method.join('，')
+  const rows=fields.map(label=>({label,setting:values.get(label).join('，'),finishedItem:'',finishedSetting:''}))
   outputs.forEach((output,index)=>{
     rows[index]={label:'',setting:'',...rows[index],...output}
   })
@@ -142,7 +144,7 @@ export function editableProcessSteps(recipe,mode='planned') {
         result.parameters.push({...item,finishedItem:'',finishedSetting:''})
       }
     }
-    if (usesRecipeProcess(name)) result.parameters=recipeParameters(result.parameters)
+    if (usesRecipeProcess(name)) result.parameters=recipeParameters(result.parameters,name)
     return result
   })
 }

@@ -1,3 +1,4 @@
+import {confirmationProcessSteps} from './trial-card-details'
 import React,{useMemo,useRef,useState} from 'react'
 import {Button,DatePicker,Form,Input,Modal,Table,Tabs,Tag} from 'antd'
 import dayjs from 'dayjs'
@@ -9,6 +10,7 @@ import TrialProcessPlanner from './TrialProcessPlanner'
 import TrialProcessDetails,{ProcessDetailTable} from './TrialProcessDetails'
 import TrialProcessLibrary from './TrialProcessLibrary'
 import {buildTrialIssueLibrary} from './process-library'
+import RecipeDetailsModal from './RecipeDetailsModal'
 import './trial-issue.css'
 
 const tabs=[['history','工艺库'],['trials','带布工艺'],['routes','工艺路线']]
@@ -22,6 +24,7 @@ export default function TrialIssueDialog({order,orders,markForOrder,busy,onCance
   const [similar,setSimilar]=useState(false)
   const [libraryQueryOpen,setLibraryQueryOpen]=useState(false)
   const [recipe,setRecipe]=useState(null)
+  const [recipeDetails,setRecipeDetails]=useState(null)
   const [synced,setSynced]=useState('')
   const printAfterSave=useRef(false)
   const confirming=mode==='confirmProcess'
@@ -59,7 +62,7 @@ export default function TrialIssueDialog({order,orders,markForOrder,busy,onCance
   const steps=confirmedPlan || card?.steps
   const currentProcess=steps?.length ? {details:steps}
     : card?.plannedProcess ? {details:[{name:'整卡工艺',planned:card.plannedProcess,actual:card.actualProcess}]} : null
-  const inspectedSteps=confirming && currentProcess ? editableProcessSteps(currentProcess) : []
+  const inspectedSteps=confirming && currentProcess ? confirmationProcessSteps(card,record?.confirmationValues) : []
   const initialSteps=inspectedSteps.map(step=>({...step,parameters:step.parameters.map(item=>
     item.label==='配方' && !item.setting && /^c[^\s]+$/i.test(recipeNo)
       ? {...item,setting:recipeNo} : item)}))
@@ -121,7 +124,7 @@ export default function TrialIssueDialog({order,orders,markForOrder,busy,onCance
           {tab==='history' && <div hidden={Boolean(recipe)}><TrialProcessLibrary key={order.id} groups={library} marks={marks} fabric={order.fabric}
             busy={busy} cardColumns={columns} onSelect={setRecipe} queryOpen={libraryQueryOpen}
             onQueryClose={()=>setLibraryQueryOpen(false)}/></div>}
-          {recipe ? <TrialProcessDetails recipe={recipe} busy={busy} onClose={()=>setRecipe(null)} onSync={editable?sync:undefined}/> : tab!=='history' && <>
+          {recipe ? <TrialProcessDetails recipe={recipe} busy={busy} onClose={()=>setRecipe(null)} onSync={editable?sync:undefined} onRecipe={setRecipeDetails}/> : tab!=='history' && <>
             <div className="trial-process-search"><Input aria-label="查询工艺" allowClear value={query}
               onChange={event=>setQuery(event.target.value)} placeholder="搜索流程卡号、订字、品名或色号"/>
               <Button aria-pressed={similar} type={similar?'primary':'default'} onClick={()=>setSimilar(!similar)}>相似工艺查询</Button></div>
@@ -131,12 +134,13 @@ export default function TrialIssueDialog({order,orders,markForOrder,busy,onCance
               locale={{emptyText:'暂无符合条件的工艺'}}/>
           </>}
         </section>
-        {editable ? <TrialProcessPlanner busy={busy} recipeNo={recipeNo}/> :
+        {editable ? <TrialProcessPlanner busy={busy} recipeNo={recipeNo} onRecipe={setRecipeDetails}/> :
           <section className="trial-process-planner" aria-label="工艺信息">
             <header><h3>工艺信息</h3></header>
-            {currentProcess ? <ProcessDetailTable recipe={currentProcess} settingsOnly={Boolean(confirmedPlan)}/> : <span className="muted">暂无工艺记录</span>}
+            {currentProcess ? <ProcessDetailTable recipe={currentProcess} settingsOnly={Boolean(confirmedPlan)} onRecipe={setRecipeDetails}/> : <span className="muted">暂无工艺记录</span>}
           </section>}
       </div>
     </Form>
+    <RecipeDetailsModal number={recipeDetails} orders={orders} markForOrder={markForOrder} onClose={()=>setRecipeDetails(null)}/>
   </Modal>
 }

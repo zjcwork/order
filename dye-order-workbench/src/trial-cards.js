@@ -2,6 +2,7 @@ import {orderColors} from './confirmation.js'
 import {orderSearchInfo} from './order-query.js'
 import {completionIndex, currentInspection} from './trial-cycle.js'
 import {act, labColorValues, makeSteps, resetSteps, stageOf} from './workflow.js'
+import {trialCardDetailRows} from './trial-card-details.js'
 import dayjs from 'dayjs'
 
 export function isCardOpenOverDay(openedAt,now=dayjs()) {
@@ -120,7 +121,7 @@ export function applyTrialAction(order, action, fields = {}, actor, time = new D
   const state = trialState(order)
   const note = fields.note?.trim() || ''
   const event = {time,by,department:actor.role,note,...(card && {cardId:card.id})}
-  if (['retry','confirm','confirmProcess'].includes(action) && actor.role !== '生产科') throw new Error('此操作由生产科办理')
+  if (['retry','confirm','confirmProcess','saveConfirmationValues'].includes(action) && actor.role !== '生产科') throw new Error('此操作由生产科办理')
   switch (action) {
     case 'issueTrial':
       return act(order,action,{...fields,requiresAcceptance:true},actor,time,orders)
@@ -155,6 +156,20 @@ export function applyTrialAction(order, action, fields = {}, actor, time = new D
     case 'inspect':
       if (state === 'inspect') return inspect(order,fields,event)
       break
+    case 'saveConfirmationValues': {
+      const inspection=currentInspection(order)
+      if (state!=='confirm' || inspection?.id!==fields.recordId) break
+      const values=fields.values
+      const keys=new Set(trialCardDetailRows(inspection.snapshot || card).map(row=>row.key))
+      if (!values || typeof values!=='object' || Array.isArray(values) ||
+        Object.entries(values).some(([key,value])=>!keys.has(key) || typeof value!=='string')) {
+        throw new Error('请核对工艺确认值')
+      }
+      const record={...inspection,confirmationValues:Object.fromEntries(
+        Object.entries(values).map(([key,value])=>[key,value.trim()]))}
+      return saveEvent(order,{...event,action:'保存工艺确认值',recordId:record.id},
+        {card:replaceInspection(order,record)})
+    }
     case 'confirm':
     case 'confirmProcess': {
       if (state !== 'confirm') break

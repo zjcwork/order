@@ -72,6 +72,14 @@ export function matchesRecipe(group,{term='',type,dates}={}) {
       .some(value=>String(value || '').toLowerCase().includes(text))))
 }
 
+export function findRecipeDetails(groups,number) {
+  const normalized=String(number || '').replace(/\s+/g,'').toUpperCase()
+  const versioned=normalized.match(/^(.+?)V\d+$/)
+  const group=groups.find(group=>group.number.replace(/\s+/g,'').toUpperCase()===(versioned?.[1] || normalized))
+  const version=group?.versions.find(version=>version.number.replace(/\s+/g,'').toUpperCase()===normalized)
+  return {group,versionKey:version?.key}
+}
+
 export function materialRows(stage) {
   return stage.materials.map(([code,ratio,algorithm='布重',category],index)=>({
     key:index,code,ratio,algorithm,category,unit:algorithm==='水量'?'克/升':'克/千克',

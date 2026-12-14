@@ -137,7 +137,7 @@ export default function Editor({order,onClose,onSave,onAmend,onAct,onTrialQueue,
     {!locked && order?.lab?.decision==='退回' && <Alert type="warning" showIcon message={'化验室退回 · '+order.lab.note}/>}
     {error&&<Alert message={error} type="warning" showIcon closable onClose={()=>setError('')}/>}
     <ConfirmationChecklist sheetRef={sheetRef} onColorChange={lines=>{form.setFieldsValue(colorOrderFields(lines));setError('')}} form={form} order={order} values={values} active={active} onSelect={showGroup} references={references} lots={lots} orders={orders} attempts={attempts}
-      disabled={!canEdit||busy} legacyDue={legacyDue} fabricSource={!locked && canEdit ? source : undefined}/>
+      compactReview={readOnly} disabled={!canEdit||busy} legacyDue={legacyDue} fabricSource={!locked && canEdit ? source : undefined}/>
     {!locked && hasBatchEntry && <StockAllocation values={values} lots={lots} orders={orders} order={order} disabled={!canEdit||busy}/>}
   </Form>
   const savingAmendment=amending && busy
